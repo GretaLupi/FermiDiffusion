@@ -1,0 +1,18 @@
+{
+  "stage": "benchmark_dcond64_03",
+  "status": "completed",
+  "started": 1792090050.5322163,
+  "slurm_job_id": "20976795",
+  "hostname": "dgx7.int.triton.aalto.fi",
+  "python": "3.12.13",
+  "packages": {
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.9.1",
+    "torch": "2.10.0",
+    "torchvision": "0.25.0",
+    "diffusers": "0.32.2",
+    "fermidiffusion": "1.0.0"
+  },
+  "finished": 1792094529.8928628
+}

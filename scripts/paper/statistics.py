@@ -1,0 +1,70 @@
+"""Benchmark statistics of App. C: the benchmark table, the reference values and the
+band-position table, for the square lattice, NbSe2 and TaSe2 (chiral model), d_cond = 64.
+
+    python scripts/paper/statistics.py      # -> results/paper/statistics.json
+"""
+
+import json
+
+import numpy as np
+from common import OUTPUT, SIGMA_TAGS, band_quantile, draws, item_means, maxmetric, split, targets
+
+MID, EDGE = 0.15, 0.35      # mid-band |q - 0.5| < MID, band edges |q - 0.5| > EDGE
+SYSTEMS = ("square", "nbse2", "tase2_chiral")
+
+
+def one_pixel(target: np.ndarray) -> float:
+    return 0.5 * (maxmetric(np.roll(target, 1, 0), target) + maxmetric(np.roll(target, 1, 1), target))
+
+
+def system_statistics(system: str) -> dict:
+    test, train = split(system, "test"), split(system, "train")
+    images = targets(test["fermi"])
+    n = len(images)
+    pairs = np.full((n, n), np.nan)
+    for i in range(n):
+        for j in range(n):
+            if i != j:
+                pairs[i, j] = maxmetric(images[i], images[j])
+    ceiling = np.array([one_pixel(t) for t in images])
+    mean_surface = targets(train["fermi"]).mean(axis=0)
+    items = item_means(draws(system))
+    quantile = band_quantile(system, test)
+    distance = np.abs(quantile - 0.5)
+
+    def subset(rows):
+        return {"n": int(len(rows)), "floor": float(np.nanmean(pairs[np.ix_(rows, rows)])),
+                "model": float(items[rows].mean()), "one_pixel": float(ceiling[rows].mean())}
+
+    benchmark = {}
+    for tag in SIGMA_TAGS:
+        values = draws(system, 64, tag)["maxmetric"]
+        benchmark[f"dcond64_sigma{tag}"] = {
+            "mean": float(values.mean()), "median": float(np.median(values)),
+            "p05": float(np.percentile(values, 5)), "p95": float(np.percentile(values, 95))}
+    return {
+        "benchmark": benchmark,
+        "reference": {"floor": float(np.nanmean(pairs)),
+                      "mean_surface": float(np.mean([maxmetric(mean_surface, t) for t in images])),
+                      "one_pixel": float(ceiling.mean()),
+                      "fraction_above_0.8": float(np.mean(items > 0.8)),
+                      "fraction_below_0.3": float(np.mean(items < 0.3))},
+        "band_position": {"all": subset(np.arange(n)),
+                          "mid_band": subset(np.flatnonzero(distance < MID)),
+                          "band_edges": subset(np.flatnonzero(distance > EDGE)),
+                          "per_item": {"band_quantile": quantile.tolist(), "model": items.tolist(),
+                                       "one_pixel": ceiling.tolist()}},
+    }
+
+
+def main() -> None:
+    result = {system: system_statistics(system) for system in SYSTEMS}
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    (OUTPUT / "statistics.json").write_text(json.dumps(result, indent=1) + "\n")
+    for system in SYSTEMS:
+        print(system, json.dumps(result[system]["reference"], indent=1))
+        print(system, {k: v for k, v in result[system]["band_position"].items() if k != "per_item"})
+
+
+if __name__ == "__main__":
+    main()

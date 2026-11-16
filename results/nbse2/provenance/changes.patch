@@ -1,0 +1,288 @@
+diff --git a/scripts/pipeline.py b/scripts/pipeline.py
+index e675213..fb642f6 100644
+--- a/scripts/pipeline.py
++++ b/scripts/pipeline.py
+@@ -10,9 +10,10 @@ Stages (GPU stages need a CUDA device; scripts/submit_triton.py chains them on T
+     benchmark  --dim D --index S               sample sigma number S of 0..3 (GPU)
+     summarize  --dim D                         benchmark summary (CPU)
+     inputs                                     experimental model inputs (TaSe2, NbSe2; CPU)
+-    vae                                        Fermi-surface VAE for clustering (TaSe2)
+-    posterior  --dim D --branch B --index M    draws for experimental map M of 0..17 (TaSe2, GPU)
+-    cluster    --dim D --branch B              merge the draws and cluster them (TaSe2, CPU)
++    vae                                        Fermi-surface VAE for clustering (TaSe2, NbSe2)
++    posterior  --dim D --branch B --index M    draws for experimental map M (TaSe2 0..17, NbSe2 0..14; GPU)
++    cluster    --dim D --branch B              merge the draws and cluster them (TaSe2, NbSe2; CPU)
++    roundtrip  --dim D                         round-trip QPI correlation, test set and experiment (NbSe2, CPU)
+ 
+ Every stage writes provenance/<stage>.json (status, Slurm job, host, package
+ versions, timing) in the run directory, and is skipped if already completed.
+@@ -143,13 +144,22 @@ def cluster(run: Run, args) -> None:
+     fit_clusters(output / "posterior.npz", run.vae, run.dataset("train"), run.dataset("validation"), output)
+ 
+ 
++def roundtrip(run: Run, args) -> None:
++    if run.system != "nbse2":
++        raise ValueError("the roundtrip stage exists for NbSe2 only; see scripts/paper/forward_consistency.py")
++    from fermidiffusion.nbse2.roundtrip import run as run_roundtrip
++
++    run_roundtrip(run.root, args.dim)
++
++
+ STAGES = {"dataset": build_dataset, "train": train, "benchmark": benchmark, "summarize": summarize,
+-          "inputs": inputs, "vae": vae, "posterior": posterior, "cluster": cluster}
++          "inputs": inputs, "vae": vae, "posterior": posterior, "cluster": cluster,
++          "roundtrip": roundtrip}
+ 
+ 
+ def stage_name(args) -> str:
+     name = args.stage
+-    if args.stage in ("train", "benchmark", "summarize", "posterior", "cluster"):
++    if args.stage in ("train", "benchmark", "summarize", "posterior", "cluster", "roundtrip"):
+         name += f"_dcond{args.dim}"
+     if args.stage in ("posterior", "cluster"):
+         name += f"_{args.branch}"
+diff --git a/scripts/submit_triton.py b/scripts/submit_triton.py
+index 5ade503..d3f62dd 100644
+--- a/scripts/submit_triton.py
++++ b/scripts/submit_triton.py
+@@ -6,8 +6,10 @@
+     python scripts/submit_triton.py controls --square-weights W --tase2-weights W
+ 
+ Jobs are chained with afterok, so a failed stage stops everything after it.
+-Each job loads the PyTorch module and activates the virtual environment of
+-README.md. --dry-run prints the sbatch commands instead of submitting them.
++Each job loads the PyTorch module, activates the virtual environment of
++README.md and puts this checkout's src/ first on PYTHONPATH, so the jobs run
++the code next to this script whatever the venv has installed. --dry-run prints
++the sbatch commands instead of submitting them.
+ """
+ 
+ from __future__ import annotations
+@@ -19,7 +21,7 @@ from pathlib import Path
+ 
+ REPO = Path(__file__).resolve().parents[1]
+ STAGES = ("dataset", "train", "benchmark", "experiment")
+-N_MAPS = 18
++N_MAPS = {"tase2": 18, "nbse2": 15}     # experimental model inputs per system
+ 
+ 
+ class Slurm:
+@@ -31,7 +33,8 @@ class Slurm:
+         after = [self.jobs[a] for a in after if a in self.jobs]
+         lines = ["set -euo pipefail", "module purge", f"module load {self.args.module}",
+                  f"source {shlex.quote(str(self.args.venv))}/bin/activate",
+-                 "export PYTHONUNBUFFERED=1 MPLBACKEND=Agg USE_TF=0 OMP_NUM_THREADS=1", command]
++                 "export PYTHONUNBUFFERED=1 MPLBACKEND=Agg USE_TF=0 OMP_NUM_THREADS=1",
++                 f"export PYTHONPATH={shlex.quote(str(REPO / 'src'))}", command]
+         sbatch = ["sbatch", "--parsable", "--kill-on-invalid-dep=yes", "--job-name", f"fd-{name}",
+                   "--output", str(self.log_dir / f"{name}-%A_%a.out"), "--mem", "24G",
+                   "--time", f"{hours:02d}:00:00", "--cpus-per-task", str(cpus or (5 if gpu else 2)),
+@@ -53,7 +56,7 @@ class Slurm:
+ 
+ def submit_run(args) -> None:
+     slurm = Slurm(args, args.run_dir / "logs")
+-    tase2 = args.system == "tase2"
++    experiment = args.system in N_MAPS and "experiment" in args.stages
+ 
+     def stage(*options):
+         return shlex.join(["python", str(REPO / "scripts" / "pipeline.py"), *map(str, options),
+@@ -61,24 +64,28 @@ def submit_run(args) -> None:
+ 
+     if "dataset" in args.stages:
+         slurm.submit("dataset", stage("dataset"), hours=2, cpus=4)
+-    for dim in (64, 256):
++    for dim in args.dims:
+         if "train" in args.stages:
+             slurm.submit(f"train{dim}", stage("train", "--dim", dim), ["dataset"], gpu=True, hours=20)
+         if "benchmark" in args.stages:
+             slurm.submit(f"benchmark{dim}", stage("benchmark", "--dim", dim) + ' --index "$SLURM_ARRAY_TASK_ID"',
+                          [f"train{dim}"], gpu=True, hours=4, array="0-3")
+             slurm.submit(f"summarize{dim}", stage("summarize", "--dim", dim), [f"benchmark{dim}"])
+-    if tase2 and "experiment" in args.stages:
++    if experiment:
+         slurm.submit("inputs", stage("inputs"))
+         slurm.submit("vae", stage("vae"), ["dataset"], gpu=True)
+-        for dim in (64, 256):
++        for dim in args.dims:
+             for branch in ("raw", "c6sym"):
+                 name = f"posterior{dim}_{branch}"
+                 slurm.submit(name, stage("posterior", "--dim", dim, "--branch", branch)
+                              + ' --index "$SLURM_ARRAY_TASK_ID"', ["inputs", f"train{dim}"], gpu=True,
+-                             hours=2, array=f"0-{N_MAPS - 1}")
++                             hours=2, array=f"0-{N_MAPS[args.system] - 1}")
+                 slurm.submit(f"cluster{dim}_{branch}", stage("cluster", "--dim", dim, "--branch", branch),
+                              [name, "vae"], cpus=4)
++    if args.system == "nbse2" and {"benchmark", "experiment"} <= set(args.stages):
++        for dim in args.dims:
++            slurm.submit(f"roundtrip{dim}", stage("roundtrip", "--dim", dim),
++                         [f"summarize{dim}", f"cluster{dim}_c6sym", f"cluster{dim}_raw"], hours=4, cpus=16)
+ 
+ 
+ def submit_controls(args) -> None:
+@@ -101,6 +108,7 @@ def main() -> None:
+     run.add_argument("--system", choices=("square_lattice", "tase2", "nbse2"), required=True)
+     run.add_argument("--run-dir", type=Path, required=True)
+     run.add_argument("--stages", nargs="+", choices=STAGES, default=list(STAGES))
++    run.add_argument("--dims", nargs="+", type=int, choices=(64, 256), default=[64, 256])
+     controls = commands.add_parser("controls")
+     controls.add_argument("--square-weights", type=Path, required=True)
+     controls.add_argument("--tase2-weights", type=Path, required=True)
+diff --git a/src/fermidiffusion/nbse2/dataset.py b/src/fermidiffusion/nbse2/dataset.py
+index d0f8a70..d3698c3 100644
+--- a/src/fermidiffusion/nbse2/dataset.py
++++ b/src/fermidiffusion/nbse2/dataset.py
+@@ -10,9 +10,12 @@ lattice with eta = ETA_LDOS. ``fermi`` is the unfolded A(k, E) with eta_fermi
+ ~ U(0.0114, 0.0229) W, as for the square lattice and TaSe2.
+ 
+ Both images are 64 x 64 cartesian windows with a Bragg peak along +q_x: the QPI
+-spans +/-QPI_EXTENT |G| (the CDW peaks, not the Bragg peaks except at the
+-corners), the Fermi surface +/-FERMI_EXTENT |G| (the first zone, whose corners
+-sit at 0.577 |G|). Energies are stored from the half-filling level; a measured
++spans +/-QPI_EXTENT |G|, the Fermi surface +/-FERMI_EXTENT |G| (the first zone,
++whose corners sit at 0.577 |G|). ``qpi`` is the model input, with the CDW and
++Bragg peaks and |q| outside 0.1-0.9 |G| set to the band median
++(``experiment.model_input``): unmasked, the CDW peaks are up to 40x the band
++QPI and make maps of one Hamiltonian correlate at r = 0.96 across energies
++(0.30 masked). ``qpi_full`` keeps the unmasked map. Energies are stored from the half-filling level; a measured
+ map at bias V corresponds to E = eV + delta for a doping shift delta, which the
+ band-quantile sampling covers without a separate parameter.
+ 
+@@ -42,6 +45,7 @@ CDW_RANGE = (0.0, 0.2)             # eV, peak to peak
+ ETA_LDOS = 0.02                    # eV
+ ETA_FERMI_FRACTION = (0.0114, 0.0229)   # of W
+ PLAN_SEED = 20261014
++MAX_ADJACENT_CORRELATION = 0.4
+ SPLITS = {  # Hamiltonian seeds and sample seeds are disjoint between splits
+     "train": dict(model_seed_base=1000, n_models=60, sample_seed_base=20261014000000),
+     "validation": dict(model_seed_base=5000, n_models=15, sample_seed_base=20261015000000),
+@@ -73,9 +77,13 @@ def plan(split: str) -> list[dict]:
+ 
+ def simulate(model: Model, energy: float, eta_fermi: float, sample_seed: int,
+              n_realisations: int = N_REALISATIONS) -> dict[str, np.ndarray]:
+-    """One sample; the impurities of configuration k come from the stream of ``sample_seed``."""
++    """One sample; the impurities of configuration k come from the stream of ``sample_seed``.
++    ``qpi`` is the model input (``experiment.model_input``), ``qpi_full`` the unmasked map."""
++    from .experiment import model_input   # experiment imports this module
++
+     qpi, ldos, delta = simulate_qpi(model, energy, ETA_LDOS, sample_seed, CELLS, n_realisations)
+-    return {"qpi": qpi_canvas(qpi, QPI_EXTENT * G_BRAGG, IMAGE_SIZE, ORIENTATION_DEG).astype(np.float32),
++    full = qpi_canvas(qpi, QPI_EXTENT * G_BRAGG, IMAGE_SIZE, ORIENTATION_DEG).astype(np.float32)
++    return {"qpi": model_input(full), "qpi_full": full,
+             "fermi": fermi_canvas(model, energy, eta_fermi, FERMI_EXTENT * G_BRAGG, IMAGE_SIZE,
+                                   ORIENTATION_DEG).astype(np.float32),
+             "ldos": ldos.astype(np.float32), "delta_ldos": delta.astype(np.float32)}
+@@ -88,7 +96,7 @@ def generate(split: str, models: range | None = None, progress: bool = True,
+     if models is not None:
+         base = SPLITS[split]["model_seed_base"]
+         records = [r for r in records if r["model_seed"] - base in models]
+-    columns = {key: [] for key in ("qpi", "fermi", "ldos", "delta_ldos", "energy_eV", "energy_quantile",
++    columns = {key: [] for key in ("qpi", "qpi_full", "fermi", "ldos", "delta_ldos", "energy_eV", "energy_quantile",
+                                    "cdw_eV", "bandwidth_eV", "eta_fermi_eV", "shell_factors",
+                                    "model_seed", "sample_seed")}
+     current = None
+@@ -146,6 +154,8 @@ def describe(dataset_dir) -> dict:
+         checks[f"{split}_fermi_positive"] = bool((fermi > 0).all())
+         checks[f"{split}_qpis_distinct"] = len({q.tobytes() for q in qpi}) == len(qpi)
+     checks["hamiltonians_disjoint"] = all(not (a & b) for i, a in enumerate(seeds) for b in seeds[i + 1:])
++    # BSCCO lesson: above ~0.4 the QPI cannot tell a Hamiltonian's energies apart
++    checks["adjacent_energy_qpi_correlation_below_0_4"] = bool(adjacent < MAX_ADJACENT_CORRELATION)
+     settings = dict(image_size=IMAGE_SIZE, qpi_extent_G=QPI_EXTENT, fermi_extent_G=FERMI_EXTENT,
+                     orientation_deg=ORIENTATION_DEG, n_energies=N_ENERGIES, quantile_range=QUANTILE_RANGE,
+                     cdw_range_eV=CDW_RANGE, eta_ldos_eV=ETA_LDOS, eta_fermi_fraction=ETA_FERMI_FRACTION,
+diff --git a/src/fermidiffusion/nbse2/experiment.py b/src/fermidiffusion/nbse2/experiment.py
+index 92f64af..bb13f5f 100644
+--- a/src/fermidiffusion/nbse2/experiment.py
++++ b/src/fermidiffusion/nbse2/experiment.py
+@@ -1,10 +1,23 @@
+ """Measured 1H-NbSe2 QPI: model inputs, and the band-structure comparison with simulations.
+ 
+-Inputs: every bias of the grid, cleaned by ``fermidiffusion.grids`` and put on
+-the dataset frame (+/-QPI_EXTENT |G|, 64 x 64, a Bragg peak along +q_x), in two
++Model input (``model_input``), for simulated and measured maps alike: every
++pixel outside the ``band`` mask (|q| < 0.1 |G|, |q| > 0.9 |G| and discs of
++CDW_MASK around the 3x3 superlattice points, Bragg peaks included) is set to
++the median of the band pixels, so the CDW peaks, which are 5x (measured) to
++40x (simulated) brighter than the band QPI, no longer set the [-1, 1] scale.
++
++Measured inputs: the grid cleaned by ``fermidiffusion.grids`` and put on the
++dataset frame (+/-QPI_EXTENT |G|, 64 x 64, a Bragg peak along +q_x), in two
+ branches as for TaSe2: ``raw`` (hexagon-corrected) and ``c6sym`` (also
+-C6-symmetrized), each scaled to [-1, 1]. ``bias_mV`` goes with them; a map at
+-bias V corresponds to E = eV + delta, delta the doping shift from the HOPG.
++C6-symmetrized). Each input averages BIAS_AVERAGE neighbouring biases (30 mV;
++the simulations broaden by eta = 20 meV, 40 meV FWHM, and keep r = 0.999
++with their own 3-energy average) in non-overlapping windows, and is smoothed by
++MEASURED_SMOOTHING px over the band pixels (the top of the training blur range;
++the measured |FFT| has no structure finer than ~1.5 px). Two maps 10 mV apart
++correlate at r = 0.20 (c6sym) against 0.98 in the simulations: the difference
++is noise, which this removes. Each input is scaled to [-1, 1]; ``bias_mV`` is the
++window centre, and a map at bias V corresponds to E = eV + delta, delta the
++doping shift from the HOPG.
+ 
+     python -m fermidiffusion.nbse2.experiment --output inputs.npz
+ 
+@@ -36,18 +49,36 @@ from .dataset import IMAGE_SIZE, QPI_EXTENT
+ WINDOW = (0.1, 0.9)          # |q|/|G|
+ CDW_MASK = 0.06              # |q|/|G|
+ BAND_SMOOTHING = 1.0         # pixels
++BIAS_AVERAGE = 3             # neighbouring biases per measured input
++MEASURED_SMOOTHING = 0.9     # pixels
++
++
++def model_input(image: np.ndarray, smoothing: float = 0.0) -> np.ndarray:
++    """The map with every pixel outside ``band`` set to the band median, optionally
++    smoothed over the band pixels only (so no peak leaks in); not yet scaled."""
++    _, band = masks(image.shape[-1])
++    image = np.asarray(image, dtype=np.float64)
++    if smoothing:
++        w = band.astype(float)
++        image = gaussian_filter(np.where(band, image, 0.0), smoothing) / np.maximum(gaussian_filter(w, smoothing), 1e-9)
++    return np.where(band, image, np.median(image[band])).astype(np.float32)
+ 
+ 
+ def prepare_inputs(output, grid: Grid | None = None) -> None:
+-    """inputs.npz: bias_mV (increasing), raw and c6sym, each (n_bias, 64, 64) in [-1, 1]."""
++    """inputs.npz: bias_mV (window centres, increasing), bias_window_mV, scan, and raw
++    and c6sym, each (n_windows, 64, 64) in [-1, 1]. Biases beyond the last full
++    window are left out."""
+     grid = Grid.load("nbse2") if grid is None else grid
+     order = np.argsort(grid.bias)
++    order = order[:len(order) // BIAS_AVERAGE * BIAS_AVERAGE].reshape(-1, BIAS_AVERAGE)
+     branches = {"raw": [], "c6sym": []}
+-    for k in order:
++    for window in order:
+         for branch, symmetrize in (("raw", False), ("c6sym", True)):
+-            q, S = grid.qpi(k, symmetrize=symmetrize)
+-            branches[branch].append(scale_map(grid.frame(q, S, QPI_EXTENT, IMAGE_SIZE)))
+-    np.savez_compressed(output, bias_mV=1e3 * grid.bias[order],
++            frames = [grid.frame(*grid.qpi(k, symmetrize=symmetrize), QPI_EXTENT, IMAGE_SIZE) for k in window]
++            branches[branch].append(scale_map(model_input(np.mean(frames, axis=0), MEASURED_SMOOTHING)))
++    bias = 1e3 * grid.bias[order]
++    np.savez_compressed(output, bias_mV=bias.mean(axis=1), bias_window_mV=bias,
++                        scan=np.full(len(order), grid.path.name),
+                         **{b: np.stack(v).astype(np.float32) for b, v in branches.items()})
+ 
+ 
+diff --git a/tests/test_physics.py b/tests/test_physics.py
+index 10c976e..c333136 100644
+--- a/tests/test_physics.py
++++ b/tests/test_physics.py
+@@ -137,3 +137,18 @@ def test_nbse2_unfolded_spectral_function():
+     cdw = nbse2.base_model(cdw=0.2)
+     weight = np.trapz([cdw.spectral(k[:3], e, 0.02) for e in energies], energies, axis=0)
+     np.testing.assert_allclose(weight, 1.0, atol=0.005)
++
++
++def test_nbse2_model_input_masks_cdw_and_bragg_peaks():
++    """Band pixels pass unchanged; everything else (CDW and Bragg discs, |q| outside
++    0.1-0.9 |G|) becomes the band median; smoothing never pulls in masked pixels."""
++    from fermidiffusion.nbse2.experiment import masks, model_input
++
++    _, band = masks()
++    image = np.random.default_rng(4).random((64, 64)).astype(np.float32)
++    out = model_input(image)
++    np.testing.assert_array_equal(out[band], image[band])
++    assert np.all(out[~band] == np.median(image[band]))
++    spiked = image.copy()
++    spiked[~band] = 1e6
++    np.testing.assert_allclose(model_input(spiked, 0.9), model_input(image, 0.9), rtol=1e-6)

@@ -1,0 +1,18 @@
+{
+  "stage": "posterior_dcond64_c6sym_12",
+  "status": "completed",
+  "started": 1792093362.3988655,
+  "slurm_job_id": "20980369",
+  "hostname": "dgx7.int.triton.aalto.fi",
+  "python": "3.12.13",
+  "packages": {
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.9.1",
+    "torch": "2.10.0",
+    "torchvision": "0.25.0",
+    "diffusers": "0.32.2",
+    "fermidiffusion": "1.0.0"
+  },
+  "finished": 1792096413.4377131
+}

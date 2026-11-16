@@ -1,0 +1,44 @@
+{
+  "ddpm": {
+    "num_timesteps": 300,
+    "beta_min": 0.001,
+    "beta_max": 0.05
+  },
+  "unet": {
+    "sample_size": 64,
+    "in_channels": 1,
+    "out_channels": 1,
+    "layers_per_block": 2,
+    "block_out_channels": [128, 256, 512, 1024],
+    "down_block_types": ["CrossAttnDownBlock2D", "CrossAttnDownBlock2D", "CrossAttnDownBlock2D", "CrossAttnDownBlock2D"],
+    "up_block_types": ["CrossAttnUpBlock2D", "CrossAttnUpBlock2D", "CrossAttnUpBlock2D", "CrossAttnUpBlock2D"],
+    "cross_attention_dim": 256
+  },
+  "encoder": [
+    ["Conv", 1, 16],
+    ["Conv", 16, 32],
+    ["Down", 32, 32],
+    ["Conv", 32, 32],
+    ["Conv", 32, 64],
+    ["Down", 64, 64],
+    ["Conv", 64, 256]
+  ],
+  "training": {
+    "epochs": 125,
+    "batch_size": 10,
+    "learning_rate": 0.0001,
+    "condition_dropout": 0.2,
+    "seed": 20260901,
+    "validation_seed": 1729,
+    "num_workers": 5,
+    "augmentation": {
+      "blur_probability": 0.5,
+      "blur_sigma": [0.35, 0.9],
+      "blur_kernel_size": 5,
+      "noise_scale": 0.05
+    }
+  },
+  "sampling": {
+    "guidance_scale": 3.0
+  }
+}

@@ -1,0 +1,24 @@
+# Model weights (1.5 GB each; see results/*/weights.json) and per-map sampling shards
+weights/
+shards/
+
+# Slurm logs
+logs/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+.pytest_cache/
+
+# Personal scratch space, never committed
+nontracked/
+
+# Raw measured grids (up to 155 MB, over GitHub's 100 MB limit); see data/*/README.md
+*.3ds
+*.specgrid
+data/**/*.dat
+
+# Posterior above GitHub's 100 MB limit, recorded in results/tase2_chiral/posteriors.json
+results/tase2_chiral/dcond64/experiment/c6sym/posterior.npz

@@ -1,0 +1,8 @@
+{
+ "note": "Posterior draws above GitHub's 100 MB file limit, not in git. 'path' is where the published run kept them; the local copy at dcond64/experiment/c6sym/posterior.npz is gitignored.",
+ "dcond64/experiment/c6sym/posterior.npz": {
+  "path": "/scratch/work/moustaa1/FF_shared/runs/tase2_chiral/dcond64/experiment/c6sym/posterior.npz",
+  "bytes": 102614877,
+  "sha256": "65f3ffa30a686816c00b8662c65f59c2b3e6be084527575fb00cb6384c35ccdd"
+ }
+}

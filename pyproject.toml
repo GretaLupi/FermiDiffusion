@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fermidiffusion"
+version = "1.0.0"
+description = "Conditional diffusion for inferring Fermi surfaces from quasiparticle interference"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+    { name = "Kasper Vesala" },
+    { name = "Greta Lupi" },
+    { name = "Anouar Moustaj" },
+    { name = "Jose L. Lado" },
+]
+dependencies = [
+    "numpy",
+    "scipy",
+    "matplotlib",
+    "scikit-learn",
+    "pillow",
+    "torch>=2.2",
+    "torchvision",
+    # The trained checkpoints are state dicts of this exact U-Net implementation.
+    "diffusers==0.32.2",
+    "huggingface-hub<1.0",
+]
+
+[project.urls]
+Repository = "https://github.com/GretaLupi/FermiDiffusion"
+
+[project.optional-dependencies]
+# Independent cross-check of the T-matrix solvers (tests/test_pyqula.py).
+verify = ["pyqula"]
+test = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"fermidiffusion.tase2" = ["data/*.npy", "data/fit_2023/*"]

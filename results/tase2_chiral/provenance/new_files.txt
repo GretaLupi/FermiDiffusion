@@ -1,0 +1,467 @@
+=== untracked: data/1Ttase2_bilayerAC_experiment/README.md
+# 1T-TaSe₂ bilayer, AC stacking: one topograph (no grid)
+
+Createc image from the experimentalists, received 2026-10-15 (material and stacking named by
+them). Raw file not in git (`.gitignore`); a copy is in
+`/scratch/work/moustaa1/FF_shared/data/1Ttase2_bilayerAC_experiment/`.
+
+| File | `1T_TaSe2_bilayerAC.dat` (Createc image, 0.2 MB) |
+|---|---|
+| SHA256 | `bdc30b027fb5b3fee359bf9f5e5eb8897d388b68690265b00135aeebb9831535` |
+| Image | 128 × 128 px over 19.95 nm, −700 mV, 4 channels (height and current, forward and backward) |
+| Measured | 2025-03-17 (folder "TaSe2 heterostructure/2025-03-17/Orientation 2L A-C"; the title line "LHe 17.09.2021" is stale), ~4.3–4.9 K, lock-in 757 Hz |
+
+A single constant-current image: no bias dependence, so no QPI model inputs. Read with
+`fermidiffusion.createc.read_dat`.
+=== untracked: data/1Ttase2_bilayerACprime_experiment/README.md
+# 1T-TaSe₂ bilayer, AC′ stacking, measured QPI
+
+Createc spectroscopy grid from the experimentalists, received 2026-10-15 (material and stacking
+named by them). Raw file not in git (`.gitignore`); a copy is in
+`/scratch/work/moustaa1/FF_shared/data/1Ttase2_bilayerACprime_experiment/`.
+
+| File | `1T_TaSe2_bilayerACprime.specgrid` (Createc grid, 60 MB) |
+|---|---|
+| SHA256 | `d08c82f49ae6dceaf8a0441094f3ff25e53f9d2c6a043da46cc7f05196a78fff` |
+| Grid | 85 × 85 spectra, every 3 image pixels of 100 DAC units: 2.83 Å nominal, 24.1 nm |
+| Bias sweep | +750 → −750 mV, 3 mV steps (501 points, after 20 settling points at +750 mV) |
+| Setpoint | 750 mV, 0.399 nA |
+| Channels | 4: current, lock-in dI/dV, bit 3 (a copy of the current), bit 10 |
+| Measured | not in the file |
+
+Same layout as the monolayer grid (see its README). Above y ≈ 12.5 nm the grid is a dense
+cluster of defects; only the 45 × 45 region below is used (`grids.GRIDS["1ttase2_bilayerACprime"]`),
+which limits the q resolution of the model inputs (~14 FFT pixels across the model window).
+=== untracked: data/1Ttase2_monolayer_experiment/README.md
+# 1T-TaSe₂ monolayer, measured QPI
+
+Createc spectroscopy grid from the experimentalists, received 2026-10-15 (material and layer
+named by them). Raw file not in git (`.gitignore`); a copy is in
+`/scratch/work/moustaa1/FF_shared/data/1Ttase2_monolayer_experiment/`.
+
+| File | `1T_TaSe2_monolayer.specgrid` (Createc grid, 155 MB) |
+|---|---|
+| SHA256 | `2a7669c5c7efb7d212659e797405fa84f3f326fde2cb7cbe8401833b53beae8a` |
+| Grid | 122 × 122 spectra, every 2 image pixels of 153 DAC units: 2.89 Å nominal, 35.3 nm |
+| Bias sweep | +750 → −750 mV, 3 mV steps (501 points, after 20 settling points at +750 mV) |
+| Setpoint | 750 mV, 0.421 nA |
+| Channels | 5: current, lock-in dI/dV, an empty one (bit 2), bit 10, tip height (bit 20) |
+| Measured | not in the file (the 1T bilayer AC image of the same setup: 2025-03-17, ~4.3 K, lock-in 757 Hz) |
+
+Layout (`fermidiffusion.createc.read_specgrid`, after the experimentalists' `ReadSpecGrid.m`):
+a 1024-byte header of int32 fields, a table of 3 float32 per bias point (bias in mV, feedback
+height, unused), then one spectrum per grid point with x fastest, each 501 + 20 points × 5
+channels of float32. The nominal length unit (0.009447 Å per DAC unit) comes from a .dat header
+of the same instrument; the √13 CDW peaks agree with it to 0.5 % (0.576 vs 0.573 1/Å).
+
+The 13 rendered FFTs of the published TaSe₂ analysis (182–218 mV, `data/1Ttase2_experiment/`)
+were made from this grid with the experimentalists' MATLAB code, whose plot axes are the pixel
+index / 2π, not nm⁻¹.
+
+Cleaning: `grids.GRIDS["1ttase2_monolayer"]` (crop, 22 defects, destreak, static peaks; reasons
+there). Model inputs: `python -m fermidiffusion.tase2.grid_inputs --grid 1ttase2_monolayer --output inputs.npz`.
+=== untracked: src/fermidiffusion/createc.py
+"""Createc spectroscopy grids (.specgrid) and images (.dat).
+
+The .specgrid layout follows the experimentalists' MATLAB reader (ReadSpecGrid.m):
+a 1024-byte header of little-endian int32 (one int64) fields, then ``vertpoints``
+rows of three float32 (bias in mV, feedback height, unused), then one spectrum per
+grid point with x fastest, each ``vertpoints`` rows of ``specgridchan`` float32
+(the channels of one bias point together). The channels are the set bits of
+``specgridchannelselectval`` in increasing order: bit 0 is the current, bit 1 the
+lock-in dI/dV (checked: r = 0.998 with the numerical derivative of the current);
+bit 20, where present, stays constant along each spectrum and is the tip height.
+
+The header holds no length unit: the grid step is ``specgriddx`` image pixels of
+``dx`` DAC units, converted with ``dac_to_angstrom`` (default: the 2025 setup,
+0.009447 A per DAC unit from a .dat header of the same instrument, Length x
+199.5288 A over 128 x 165 DAC units). Treat it as nominal and calibrate on lattice
+peaks, as grids.py does. Arrays have the first axis along x; the experimentalists'
+analysis additionally flips y for display, which only mirrors the maps.
+
+    grid = read_specgrid("data/1Ttase2_monolayer_experiment/1T_TaSe2_monolayer.specgrid")
+    grid.channels["dI/dV"]      # (nx, ny, points), bias in grid.bias (V), settling points dropped
+"""
+
+from __future__ import annotations
+
+import zlib
+from pathlib import Path
+
+import numpy as np
+
+from .nanonis import Grid
+
+HEADER_BYTES = 1024
+DAC_TO_ANGSTROM = 199.5288 / (128 * 165)
+FIELDS = ("version", "nx", "ny", "dx", "dy", "specxgrid", "specygrid", "vertpoints", "vertmandelay",
+          "vertmangain", "biasvoltage", "tunnelcurrent", "imagedatasize", "specgriddatasize", "specgridchan",
+          "specgridchannelselectval", "specgriddatasize64", "xstart", "xend", "ystart", "yend",
+          "specgridchannelselectval2", "specgridnx", "specgridny", "specgriddx", "specgriddy",
+          "specgridcenterx", "specgridcentery")
+CHANNEL_NAMES = {0: "I", 1: "dI/dV", 20: "Z"}
+
+
+def read_header(raw: bytes) -> dict:
+    words = np.frombuffer(raw[:HEADER_BYTES], dtype="<i4")
+    floats = np.frombuffer(raw[:HEADER_BYTES], dtype="<f4")
+    header, i = {}, 0
+    for name in FIELDS:
+        if name in ("biasvoltage", "tunnelcurrent"):
+            header[name] = float(floats[i])
+        elif name == "specgriddatasize64":
+            header[name] = int(np.frombuffer(raw[4 * i:4 * i + 8], dtype="<i8")[0])
+            i += 1
+        else:
+            header[name] = int(words[i])
+        i += 1
+    return header
+
+
+def read_specgrid(path, dac_to_angstrom: float = DAC_TO_ANGSTROM) -> Grid:
+    path = Path(path)
+    raw = path.read_bytes()
+    h = read_header(raw)
+    points, nch, nx, ny = h["vertpoints"], h["specgridchan"], h["xend"], h["yend"]
+    table = np.frombuffer(raw, dtype="<f4", count=3 * points, offset=HEADER_BYTES).reshape(points, 3)
+    start = HEADER_BYTES + 12 * points
+    data = np.frombuffer(raw, dtype="<f4", offset=start)
+    if data.size != nx * ny * points * nch:
+        raise ValueError(f"{path.name}: {data.size} values, expected {nx * ny * points * nch} (incomplete grid?)")
+    data = data.reshape(ny, nx, points, nch).swapaxes(0, 1).astype(np.float64)
+
+    bias_mV = table[:, 0].astype(float)
+    settle = int(np.argmax(bias_mV != bias_mV[0])) - 1       # the ramp starts at the last held point
+    bits = [b for b in range(32) if h["specgridchannelselectval"] >> b & 1]
+    if len(bits) != nch:
+        raise ValueError(f"{path.name}: channel mask {h['specgridchannelselectval']} has {len(bits)} bits, "
+                         f"but {nch} channels are stored")
+    channels = {CHANNEL_NAMES.get(b, f"bit{b}"): data[:, :, settle:, k] for k, b in enumerate(bits)}
+    parameters = {"Z": channels.pop("Z").mean(axis=2)} if "Z" in channels else {"X index": np.zeros((nx, ny))}
+    step = h["specgriddx"] * h["dx"] * dac_to_angstrom / 10.0     # nm
+    return Grid(path=path, header={k: str(v) for k, v in h.items()}, bias=1e-3 * bias_mV[settle:],
+                parameters=parameters, channels=channels, center_nm=(0.0, 0.0),
+                size_nm=(nx * step, ny * h["specgriddy"] * h["dy"] * dac_to_angstrom / 10.0), angle_deg=0.0)
+
+
+def read_dat(path) -> tuple[dict, np.ndarray]:
+    """(header, images (channels, ny, nx)) of a Createc .dat image: a text header in the
+    first 16384 bytes, then zlib-compressed float32 channel images (a leading value and
+    any trailing values beyond the channels are dropped)."""
+    raw = Path(path).read_bytes()
+    header = {}
+    for line in raw[:16384].decode("latin-1").splitlines():
+        key, sep, value = line.partition("=")
+        if sep:
+            header[key.split("/")[-1].strip()] = value.strip()
+    values = np.frombuffer(zlib.decompress(raw[16384:]), dtype="<f4")
+    nx, ny, nch = int(header["Num.X"]), int(header["Num.Y"]), int(header["Channels"])
+    return header, values[1:1 + nch * nx * ny].reshape(nch, ny, nx).astype(np.float64)
+=== untracked: src/fermidiffusion/tase2/grid_inputs.py
+"""Model inputs for the TaSe2 model from measured 1T-TaSe2 grids (Createc, via grids.py).
+
+Per grid in ``grids.GRIDS`` (crop, defects, line offsets and plane, Hann window, |FFT|, q = 0
+mask, hexagon correction on the six sqrt13 CDW peaks, optional C6 symmetrization), then:
+
+1. Frame: the window of the TaSe2 training canvas, +/-0.36 1/A with the measured |Q_CDW|
+   scaled to the model's 0.573 1/A (EXTENT = 0.628 |Q_CDW|), a CDW peak along the first
+   axis as in ``tase2.tmatrix`` (where the training canvas puts it).
+2. Average of BIAS_AVERAGE neighbouring biases, in non-overlapping windows (9 mV).
+3. The centre, r < CENTRE_FILL of the half-width (0.094 |Q_CDW|), set to the median of the
+   rest: it holds the masked q = 0 peak and a non-dispersing small-q excess that the training
+   maps do not have (their intensity is flat across the window).
+4. Gaussian smoothing of SMOOTHING px (the top of the training blur), scaling to [-1, 1].
+
+No CDW masking: the published TaSe2 model was trained without it, and the CDW peaks lie
+outside the window (its corners reach 0.89 |Q_CDW|).
+
+    python -m fermidiffusion.tase2.grid_inputs --grid 1ttase2_monolayer --output inputs.npz
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+import numpy as np
+from scipy.ndimage import gaussian_filter
+
+from ..experiment import scale_map
+from ..grids import GRIDS, Grid
+from .lattice import B1
+from .tmatrix import IMAGE_SIZE, Q_EXTENT
+
+EXTENT = Q_EXTENT / float(np.linalg.norm(B1))      # half-width in units of |Q_CDW|
+BIAS_AVERAGE = 3
+CENTRE_FILL = 0.15                                 # fraction of the half-width
+SMOOTHING = 0.9                                    # px
+
+
+def centre_fill(frame: np.ndarray, radius: float = CENTRE_FILL) -> np.ndarray:
+    axis = np.linspace(-1.0, 1.0, frame.shape[0])
+    r = np.hypot(*np.meshgrid(axis, axis, indexing="ij"))
+    return np.where(r < radius, np.median(frame[r >= radius]), frame)
+
+
+def model_input(frames: np.ndarray) -> np.ndarray:
+    """Steps 2-4 for the frames of one bias window, (k, n, n) -> (n, n) in [-1, 1]."""
+    return scale_map(gaussian_filter(centre_fill(np.mean(frames, axis=0)), SMOOTHING))
+
+
+def prepare_inputs(name: str, output, normalize: bool = False, stride: int = 1) -> None:
+    """inputs.npz: bias_mV (window centres, increasing), bias_window_mV, scan, raw and c6sym,
+    each (n_windows, 64, 64) in [-1, 1], every ``stride``-th window. Biases beyond the last
+    full window are left out."""
+    grid = Grid(**{**GRIDS[name], "normalize": normalize})
+    order = np.argsort(grid.bias)
+    order = order[:len(order) // BIAS_AVERAGE * BIAS_AVERAGE].reshape(-1, BIAS_AVERAGE)[::stride]
+    branches = {"raw": [], "c6sym": []}
+    for window in order:
+        for branch, symmetrize in (("raw", False), ("c6sym", True)):
+            frames = [grid.frame(*grid.qpi(k, symmetrize=symmetrize), EXTENT, IMAGE_SIZE) for k in window]
+            branches[branch].append(model_input(np.array(frames)))
+    bias = 1e3 * grid.bias[order]
+    np.savez_compressed(output, bias_mV=bias.mean(axis=1), bias_window_mV=bias, scan=np.full(len(order), name),
+                        normalize=np.asarray(normalize),
+                        **{b: np.stack(v).astype(np.float32) for b, v in branches.items()})
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--grid", choices=[k for k in GRIDS if k.startswith("1ttase2")], required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--normalize", action="store_true")
+    parser.add_argument("--stride", type=int, default=1, help="keep every n-th bias window")
+    args = parser.parse_args()
+    prepare_inputs(args.grid, args.output, args.normalize, args.stride)
+
+
+if __name__ == "__main__":
+    main()
+=== untracked: src/fermidiffusion/tase2/roundtrip.py
+"""Round trip for TaSe2 (12-shell or chiral model): do predicted Fermi surfaces reproduce the QPI?
+
+As ``scripts/paper/forward_consistency.py`` and ``nbse2/roundtrip.py``. A prediction is matched
+to the closest entry (highest MaxMetric among the TOP_K best-correlated) of a library of model
+Fermi surfaces: the 60 training Hamiltonians of the run's model and LIBRARY_NEW new ones, at
+LIBRARY_ENERGIES band quantiles, in both CDW enantiomers. That entry's QPI is simulated with the
+training protocol and new impurity configurations and correlated (Pearson r over the whole
+64 x 64 map; the TaSe2 inputs are not masked) with the QPI the model was given.
+
+Test set: one draw per test sample at every benchmark sigma (``r_pred`` against the clean QPI,
+``r_pred_input`` against the noisy input), with the references ``r_target``, ``r_true`` and
+``r_other``. Experiment: EXPERIMENT_DRAWS draws per measured map and branch.
+
+    python -m fermidiffusion.tase2.roundtrip --run-dir RUN --dim 64 --model chiral    # CPU, ~15 min on 16 cores
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from concurrent.futures import ProcessPoolExecutor
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+
+from ..benchmark import SIGMAS, draw_file
+from ..metrics import maxmetric
+from . import dataset as ds
+from .model import MODELS, band_energy_quantile
+from .tmatrix import fermi_canvas
+
+TOP_K = 40
+LIBRARY_NEW = 140
+LIBRARY_ENERGIES = np.linspace(0.02, 0.98, 40)    # band quantiles
+EXPERIMENT_DRAWS = 10
+ETA_FERMI = float(np.mean(ds.ETA_FERMI_RANGE))    # meV
+
+
+def target(fermi: np.ndarray) -> np.ndarray:
+    """The diffusion target: log A(k, E) scaled to [-1, 1] (``data.prepare_target``)."""
+    t = np.log(np.asarray(fermi, dtype=np.float64))
+    return (2.0 * (t - t.min()) / (t.max() - t.min()) - 1.0).astype(np.float32)
+
+
+@lru_cache(maxsize=8)
+def hoppings(model: str, seed: int) -> dict:
+    return MODELS[model](seed)[0]
+
+
+def library_images(job):
+    model, seed = job
+    t = hoppings(model, seed)
+    entries, images = [], []
+    for q in LIBRARY_ENERGIES:
+        energy = band_energy_quantile(t, q)[0]
+        for mirror in (False, True):
+            entries.append((model, seed, energy, mirror))
+            images.append(target(fermi_canvas(energy, ETA_FERMI, t, mirror)))
+    return entries, images
+
+
+def simulated_qpi(job) -> np.ndarray:
+    """QPI of library entry (model, seed, energy, mirror) with impurity stream ``sample_seed``."""
+    model, seed, energy, mirror, sample_seed = job
+    return ds.simulate(hoppings(model, seed), energy, ETA_FERMI, mirror, sample_seed)["qpi"]
+
+
+def corr(a, b) -> float:
+    a, b = np.ravel(a) - np.mean(a), np.ravel(b) - np.mean(b)
+    return float(a @ b / np.sqrt((a @ a) * (b @ b)))
+
+
+class Library:
+    def __init__(self, model: str, pool):
+        seeds = [ds.SPLITS["train"]["model_seed_base"] + i for i in range(ds.SPLITS["train"]["n_models"])]
+        seeds += [30000 + i for i in range(LIBRARY_NEW)]
+        entries, images = [], []
+        for e, i in pool.map(library_images, [(model, s) for s in seeds]):
+            entries += e
+            images += i
+        self.entries, self.images = entries, np.asarray(images)
+        flat = self.images.reshape(len(images), -1).astype(np.float64)
+        flat -= flat.mean(axis=1, keepdims=True)
+        self.flat = flat / np.linalg.norm(flat, axis=1, keepdims=True)
+
+    def match(self, image) -> tuple[int, float]:
+        x = np.ravel(image).astype(np.float64)
+        x = (x - x.mean()) / np.linalg.norm(x - x.mean())
+        candidates = np.argsort(self.flat @ x)[-TOP_K:]
+        scores = [maxmetric(image, self.images[c]) for c in candidates]
+        return int(candidates[int(np.argmax(scores))]), float(max(scores))
+
+
+def test_set(run_dir: Path, dim: int, model: str, library: Library, pool) -> dict:
+    with np.load(run_dir / "dataset" / "test.npz", allow_pickle=False) as data:
+        test = {k: data[k] for k in ("qpi", "fermi", "model_seed", "energy_meV", "mirror")}
+    n = len(test["qpi"])
+    target_match = [library.match(target(f)) for f in test["fermi"]]
+    q_target = pool.map(simulated_qpi, [(*library.entries[m], 8000 + i) for i, (m, _) in enumerate(target_match)])
+    q_true = pool.map(simulated_qpi, [(model, int(test["model_seed"][i]), float(test["energy_meV"][i]),
+                                       bool(test["mirror"][i]), 9000 + i) for i in range(n)])
+    out = {"r_target": [corr(q, test["qpi"][i]) for i, q in enumerate(q_target)],
+           "r_true": [corr(q, test["qpi"][i]) for i, q in enumerate(q_true)],
+           "r_other": [float(np.mean([corr(test["qpi"][j], test["qpi"][i]) for j in range(n) if j != i]))
+                       for i in range(n)],
+           "lib_mm_target": [m[1] for m in target_match], "sigmas": {}}
+    for index, sigma in enumerate(SIGMAS):
+        with np.load(draw_file(run_dir / f"dcond{dim}" / "benchmark", index), allow_pickle=False) as data:
+            predictions, qpis, items, mm = data["predictions"], data["qpis"], data["dataset_indices"], data["maxmetric"]
+        first = {}
+        for k, i in enumerate(items):
+            first.setdefault(int(i), k)
+        order = sorted(first)
+        matches = [library.match(predictions[first[i]]) for i in order]
+        q_pred = pool.map(simulated_qpi, [(*library.entries[m], 7000 + 1000 * index + i)
+                                          for i, (m, _) in zip(order, matches)])
+        out["sigmas"][str(sigma)] = {
+            "items": order, "maxmetric": [float(mm[first[i]]) for i in order],
+            "lib_mm_pred": [m[1] for m in matches],
+            "r_pred": [corr(q, test["qpi"][i]) for q, i in zip(q_pred, order)],
+            "r_pred_input": [corr(q, qpis[first[i]]) for q, i in zip(q_pred, order)]}
+        print(f"sigma {sigma:g}: median r_pred {np.median(out['sigmas'][str(sigma)]['r_pred']):.3f}", flush=True)
+    return out
+
+
+def experiment(run_dir: Path, dim: int, library: Library, pool) -> dict:
+    out = {}
+    for branch in ("c6sym", "raw"):
+        path = run_dir / f"dcond{dim}" / "experiment" / branch / "posterior.npz"
+        if not path.exists():
+            continue
+        with np.load(path, allow_pickle=False) as data:
+            samples, map_index, qpi, bias = data["samples"], data["map_index"], data["qpi"], data["bias_mV"]
+        rows = []
+        for i in range(len(qpi)):
+            chosen = np.flatnonzero(map_index == i)[:EXPERIMENT_DRAWS]
+            matches = [library.match(samples[k]) for k in chosen]
+            q = pool.map(simulated_qpi, [(*library.entries[m], 6000 + int(k)) for k, (m, _) in zip(chosen, matches)])
+            rows.append({"bias_mV": float(bias[i]), "r": [corr(s, qpi[i]) for s in q],
+                         "lib_mm": [m[1] for m in matches],
+                         "matched_seed": [int(library.entries[m][1]) for m, _ in matches],
+                         "matched_energy_meV": [float(library.entries[m][2]) for m, _ in matches],
+                         "matched_mirror": [bool(library.entries[m][3]) for m, _ in matches]})
+            print(f"{branch} {bias[i]:.0f} mV: mean r {np.mean(rows[-1]['r']):.3f}", flush=True)
+        out[branch] = rows
+    return out
+
+
+def run(run_dir, dim: int, model: str, workers: int | None = None) -> Path:
+    """Writes dcond<dim>/roundtrip.json in the run directory."""
+    run_dir = Path(run_dir)
+    workers = workers or int(os.environ.get("SLURM_CPUS_PER_TASK", os.cpu_count() or 1))
+    with ProcessPoolExecutor(max_workers=workers) as executor:
+        class Pool:  # list-returning map with a sensible chunk size
+            @staticmethod
+            def map(f, jobs):
+                jobs = list(jobs)
+                return list(executor.map(f, jobs, chunksize=max(1, len(jobs) // (4 * workers))))
+
+        library = Library(model, Pool)
+        result = {"model": model, "library_size": len(library.entries), "top_k": TOP_K,
+                  "test": test_set(run_dir, dim, model, library, Pool),
+                  "experiment": experiment(run_dir, dim, library, Pool)}
+    path = run_dir / f"dcond{dim}" / "roundtrip.json"
+    path.write_text(json.dumps(result) + "\n")
+    return path
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--run-dir", type=Path, required=True)
+    parser.add_argument("--dim", type=int, choices=(64, 256), default=64)
+    parser.add_argument("--model", choices=sorted(MODELS), required=True)
+    parser.add_argument("--workers", type=int)
+    args = parser.parse_args()
+    print(run(args.run_dir, args.dim, args.model, args.workers))
+
+
+if __name__ == "__main__":
+    main()
+=== untracked: tests/test_createc.py
+import numpy as np
+import pytest
+
+from fermidiffusion.createc import FIELDS, HEADER_BYTES, read_specgrid
+
+
+def write_specgrid(path, nx=3, ny=2, points=5, settle=2, mask=0b11 | (1 << 20), truncate=0):
+    words = dict(version=4400, nx=64, ny=64, dx=150, dy=150, vertpoints=points + settle, specgridchan=3,
+                 specgridchannelselectval=mask, xstart=1, xend=nx, ystart=1, yend=ny, specgriddx=2, specgriddy=2)
+    header = np.zeros(HEADER_BYTES // 4, dtype="<i4")
+    i = 0
+    for name in FIELDS:
+        if name in ("biasvoltage", "tunnelcurrent"):
+            header[i:i + 1] = np.array([700.0], dtype="<f4").view("<i4")
+        elif name != "specgriddatasize64":
+            header[i] = words.get(name, 0)
+        i += 2 if name == "specgriddatasize64" else 1
+    bias = np.concatenate([[700.0] * settle, np.linspace(700.0, -700.0, points)])
+    table = np.stack([bias, np.zeros_like(bias), np.zeros_like(bias)], axis=1).astype("<f4")
+    spectra = []
+    for iy in range(ny):                     # x fastest
+        for ix in range(nx):
+            current = 100 * ix + 10 * iy + bias / 1000
+            spectra.append(np.stack([current, -current, np.full_like(bias, 7.0 * ix + iy)], axis=1))
+    body = np.array(spectra, dtype="<f4").tobytes()
+    path.write_bytes(header.tobytes() + table.tobytes() + body[:len(body) - truncate])
+
+
+def test_read_specgrid_layout(tmp_path):
+    write_specgrid(tmp_path / "g.specgrid")
+    grid = read_specgrid(tmp_path / "g.specgrid", dac_to_angstrom=0.01)
+    assert grid.shape == (3, 2)
+    assert np.allclose(grid.bias, np.linspace(0.7, -0.7, 5))          # settling points dropped, V
+    assert np.allclose(grid.channels["I"][2, 1], 210 + np.linspace(0.7, -0.7, 5))
+    assert np.array_equal(grid.channels["dI/dV"], -grid.channels["I"])
+    assert np.allclose(grid.parameters["Z"], 7.0 * np.arange(3)[:, None] + np.arange(2)[None, :])
+    assert grid.pixel_angstrom == pytest.approx((2 * 150 * 0.01, 2 * 150 * 0.01))
+
+
+def test_read_specgrid_rejects_incomplete_files(tmp_path):
+    write_specgrid(tmp_path / "g.specgrid", truncate=4)
+    with pytest.raises(ValueError, match="incomplete"):
+        read_specgrid(tmp_path / "g.specgrid")

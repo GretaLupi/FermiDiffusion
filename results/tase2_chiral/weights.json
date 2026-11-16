@@ -1,0 +1,15 @@
+{
+  "note": "Checkpoints with the lowest validation loss (epoch 122 of 125), as used for every result here. Not in git (1.5 GB each). 'path' is where the published runs kept them; scripts/link_weights.py links them, or the same files from a downloaded archive (--source), as <run>/dcond64/weights/{noise_model,encoder}.pth.",
+  "dcond64": {
+    "noise_model": {
+      "path": "/scratch/work/moustaa1/FF_shared/weights/tase2_chiral/dcond64/Noise_model_tase2_chiral_dcond64_best.pth",
+      "bytes": 1535533563,
+      "sha256": "f7a68940f8472339b75523c56007398cb0bf36434b081fa58333dd58c2952786"
+    },
+    "encoder": {
+      "path": "/scratch/work/moustaa1/FF_shared/weights/tase2_chiral/dcond64/Encoder_tase2_chiral_dcond64_best.pth",
+      "bytes": 310479,
+      "sha256": "3c27347e316e809758c64faa8e9b70d450dd9bc4bf2587a9ddef34feb9d46e59"
+    }
+  }
+}

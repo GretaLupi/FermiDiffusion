@@ -1,0 +1,8 @@
+{
+  "config_sha256": "5637db9a07c9e6578b05528cd9ba2432a582004e53806e81802994398ba69ceb",
+  "training_dataset_sha256": "7f1da06562e22abe5fca659b6aafd9e9fe1572fbb9c05bc91e4054f68c21c793",
+  "validation_dataset_sha256": "580e81a2a1d7c15cd5acacc486b71ccbf293e61f4663b47d2ba0a2a039e5a389",
+  "split_manifest_sha256": "cb1614af019613dd01eebe538ed4f3d7c64db69a4b69f680bcdf859e60dc90b6",
+  "dataset_qc_sha256": "0c18d992d9945307abb8b0bc9a397b2546c973d5c731a06e7d8c8cc00949b796",
+  "initialization": "from scratch"
+}

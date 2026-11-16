@@ -1,0 +1,40 @@
+cff-version: 1.2.0
+message: "If you use this code or its results, please cite the article below."
+title: "FermiDiffusion"
+type: software
+license: MIT
+repository-code: "https://github.com/GretaLupi/FermiDiffusion"
+authors:
+  - given-names: Kasper
+    family-names: Vesala
+  - given-names: Greta
+    family-names: Lupi
+  - given-names: Anouar
+    family-names: Moustaj
+  - given-names: Jose L.
+    family-names: Lado
+preferred-citation:
+  type: article
+  title: "Learning Fermi surfaces from quasiparticle interference with conditional diffusion models"
+  authors:
+    - given-names: Kasper
+      family-names: Vesala
+      affiliation: "Department of Applied Physics, Aalto University"
+    - given-names: Greta
+      family-names: Lupi
+      affiliation: "Department of Applied Physics, Aalto University"
+    - given-names: Anouar
+      family-names: Moustaj
+      affiliation: "Department of Applied Physics, Aalto University"
+    - given-names: Ziying
+      family-names: Wang
+      affiliation: "Department of Applied Physics, Aalto University"
+    - given-names: Adolfo O.
+      family-names: Fumega
+      affiliation: "Department of Applied Physics, Aalto University"
+    - given-names: Peter
+      family-names: Liljeroth
+      affiliation: "Department of Applied Physics, Aalto University"
+    - given-names: Jose L.
+      family-names: Lado
+      affiliation: "Department of Applied Physics, Aalto University"

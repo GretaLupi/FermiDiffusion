@@ -1,0 +1,530 @@
+diff --git a/.gitignore b/.gitignore
+index 72ac5f8..a0cbfdb 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -21,3 +21,5 @@ nontracked/
+ # Raw Nanonis grids from the experimentalists (up to 187 MB, over GitHub's 100 MB limit);
+ # hashes and metadata are in each data/*/README.md
+ *.3ds
++*.specgrid
++data/1Ttase2_bilayerAC_experiment/*.dat
+diff --git a/scripts/pipeline.py b/scripts/pipeline.py
+index fb642f6..a2546bc 100644
+--- a/scripts/pipeline.py
++++ b/scripts/pipeline.py
+@@ -5,15 +5,16 @@
+ 
+ Stages (GPU stages need a CUDA device; scripts/submit_triton.py chains them on Triton):
+ 
+-    dataset                                    simulate, split and check the dataset (CPU)
++    dataset                                    simulate, split and check the dataset (CPU; tase2_chiral: the chiral model)
+     train      --dim D                         train the d_cond = D model (GPU, ~2 h)
+     benchmark  --dim D --index S               sample sigma number S of 0..3 (GPU)
+     summarize  --dim D                         benchmark summary (CPU)
+-    inputs                                     experimental model inputs (TaSe2, NbSe2; CPU)
++    inputs     [--grid G] [--stride k]         experimental model inputs (CPU): TaSe2 from the rendered 1T maps,
++                                               or from a 1T grid G of grids.GRIDS (every k-th window); NbSe2 from grid G
+     vae                                        Fermi-surface VAE for clustering (TaSe2, NbSe2)
+     posterior  --dim D --branch B --index M    draws for experimental map M (TaSe2 0..17, NbSe2 0..14; GPU)
+     cluster    --dim D --branch B              merge the draws and cluster them (TaSe2, NbSe2; CPU)
+-    roundtrip  --dim D                         round-trip QPI correlation, test set and experiment (NbSe2, CPU)
++    roundtrip  --dim D                         round-trip QPI correlation, test set and experiment (NbSe2, TaSe2; CPU)
+ 
+ Every stage writes provenance/<stage>.json (status, Slurm job, host, package
+ versions, timing) in the run directory, and is skipped if already completed.
+@@ -36,6 +37,7 @@ from pathlib import Path
+ REPO = Path(__file__).resolve().parents[1]
+ CONFIGS = REPO / "configs"
+ EXPERIMENT_MAPS = REPO / "data" / "1Ttase2_experiment" / "fft_maps.npz"
++TASE2_MODELS = {"tase2": "12shell", "tase2_chiral": "chiral"}     # system -> tase2.model.MODELS key
+ PACKAGES = ("numpy", "scipy", "scikit-learn", "torch", "torchvision", "diffusers", "fermidiffusion")
+ 
+ 
+@@ -73,7 +75,10 @@ def build_dataset(run: Run, args) -> None:
+     elif run.system == "nbse2":
+         from fermidiffusion.nbse2.dataset import build_dataset as build
+     else:
+-        from fermidiffusion.tase2.dataset import build_dataset as build
++        from fermidiffusion.tase2.dataset import build_dataset
++
++        def build(output):
++            build_dataset(output, TASE2_MODELS[run.system])
+     build(run.root / "dataset")
+ 
+ 
+@@ -112,8 +117,12 @@ def summarize(run: Run, args) -> None:
+ def inputs(run: Run, args) -> None:
+     run.inputs.parent.mkdir(parents=True, exist_ok=True)
+     if run.system == "nbse2":
++        from fermidiffusion.grids import Grid
+         from fermidiffusion.nbse2.experiment import prepare_inputs
+-        prepare_inputs(run.inputs)
++        prepare_inputs(run.inputs, Grid.load(args.grid or "nbse2"))
++    elif args.grid:
++        from fermidiffusion.tase2.grid_inputs import prepare_inputs
++        prepare_inputs(args.grid, run.inputs, stride=args.stride)
+     else:
+         from fermidiffusion.experiment import prepare_inputs
+         prepare_inputs(EXPERIMENT_MAPS, run.inputs)
+@@ -145,11 +154,14 @@ def cluster(run: Run, args) -> None:
+ 
+ 
+ def roundtrip(run: Run, args) -> None:
+-    if run.system != "nbse2":
+-        raise ValueError("the roundtrip stage exists for NbSe2 only; see scripts/paper/forward_consistency.py")
+-    from fermidiffusion.nbse2.roundtrip import run as run_roundtrip
+-
+-    run_roundtrip(run.root, args.dim)
++    if run.system == "nbse2":
++        from fermidiffusion.nbse2.roundtrip import run as run_roundtrip
++        run_roundtrip(run.root, args.dim)
++    elif run.system in TASE2_MODELS:
++        from fermidiffusion.tase2.roundtrip import run as run_roundtrip
++        run_roundtrip(run.root, args.dim, TASE2_MODELS[run.system])
++    else:
++        raise ValueError(f"no roundtrip stage for {run.system}")
+ 
+ 
+ STAGES = {"dataset": build_dataset, "train": train, "benchmark": benchmark, "summarize": summarize,
+@@ -181,11 +193,13 @@ def versions() -> dict:
+ def main() -> None:
+     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+     parser.add_argument("stage", choices=sorted(STAGES))
+-    parser.add_argument("--system", choices=("square_lattice", "tase2", "nbse2"), required=True)
++    parser.add_argument("--system", choices=("square_lattice", "tase2", "tase2_chiral", "nbse2"), required=True)
+     parser.add_argument("--run-dir", type=Path, required=True)
+     parser.add_argument("--dim", type=int, choices=(64, 256), default=64)
+     parser.add_argument("--branch", choices=("raw", "c6sym"), default="c6sym")
+     parser.add_argument("--index", type=int, default=0)
++    parser.add_argument("--grid", help="inputs stage: the measured grid in grids.GRIDS (NbSe2 default: nbse2)")
++    parser.add_argument("--stride", type=int, default=1, help="inputs stage, 1T grids: every k-th bias window")
+     args = parser.parse_args()
+     run = Run(args.system, args.run_dir.resolve())
+     record_path = run.root / "provenance" / f"{stage_name(args)}.json"
+diff --git a/scripts/submit_triton.py b/scripts/submit_triton.py
+index d3f62dd..afd5d0a 100644
+--- a/scripts/submit_triton.py
++++ b/scripts/submit_triton.py
+@@ -21,7 +21,7 @@ from pathlib import Path
+ 
+ REPO = Path(__file__).resolve().parents[1]
+ STAGES = ("dataset", "train", "benchmark", "experiment")
+-N_MAPS = {"tase2": 18, "nbse2": 15}     # experimental model inputs per system
++N_MAPS = {"tase2": 18, "tase2_chiral": 18, "nbse2": 15}     # experimental model inputs per system
+ 
+ 
+ class Slurm:
+@@ -59,8 +59,9 @@ def submit_run(args) -> None:
+     experiment = args.system in N_MAPS and "experiment" in args.stages
+ 
+     def stage(*options):
++        grid = (["--grid", args.grid] if args.grid else []) + (["--stride", str(args.stride)] if args.stride > 1 else [])
+         return shlex.join(["python", str(REPO / "scripts" / "pipeline.py"), *map(str, options),
+-                           "--system", args.system, "--run-dir", str(args.run_dir)])
++                           "--system", args.system, "--run-dir", str(args.run_dir), *grid])
+ 
+     if "dataset" in args.stages:
+         slurm.submit("dataset", stage("dataset"), hours=2, cpus=4)
+@@ -75,14 +76,14 @@ def submit_run(args) -> None:
+         slurm.submit("inputs", stage("inputs"))
+         slurm.submit("vae", stage("vae"), ["dataset"], gpu=True)
+         for dim in args.dims:
+-            for branch in ("raw", "c6sym"):
++            for branch in args.branches:
+                 name = f"posterior{dim}_{branch}"
+                 slurm.submit(name, stage("posterior", "--dim", dim, "--branch", branch)
+                              + ' --index "$SLURM_ARRAY_TASK_ID"', ["inputs", f"train{dim}"], gpu=True,
+-                             hours=2, array=f"0-{N_MAPS[args.system] - 1}")
++                             hours=2, array=f"0-{(args.n_maps or N_MAPS[args.system]) - 1}")
+                 slurm.submit(f"cluster{dim}_{branch}", stage("cluster", "--dim", dim, "--branch", branch),
+                              [name, "vae"], cpus=4)
+-    if args.system == "nbse2" and {"benchmark", "experiment"} <= set(args.stages):
++    if args.system in ("nbse2", "tase2", "tase2_chiral") and "experiment" in args.stages:   # needs the benchmark draws
+         for dim in args.dims:
+             slurm.submit(f"roundtrip{dim}", stage("roundtrip", "--dim", dim),
+                          [f"summarize{dim}", f"cluster{dim}_c6sym", f"cluster{dim}_raw"], hours=4, cpus=16)
+@@ -105,10 +106,14 @@ def main() -> None:
+     parser.add_argument("--dry-run", action="store_true")
+     commands = parser.add_subparsers(dest="command", required=True)
+     run = commands.add_parser("run")
+-    run.add_argument("--system", choices=("square_lattice", "tase2", "nbse2"), required=True)
++    run.add_argument("--system", choices=("square_lattice", "tase2", "tase2_chiral", "nbse2"), required=True)
+     run.add_argument("--run-dir", type=Path, required=True)
+     run.add_argument("--stages", nargs="+", choices=STAGES, default=list(STAGES))
+     run.add_argument("--dims", nargs="+", type=int, choices=(64, 256), default=[64, 256])
++    run.add_argument("--branches", nargs="+", choices=("raw", "c6sym"), default=["raw", "c6sym"])
++    run.add_argument("--grid", help="the measured grid in grids.GRIDS for the inputs (NbSe2 default: nbse2)")
++    run.add_argument("--stride", type=int, default=1, help="1T grids: every k-th bias window as an input")
++    run.add_argument("--n-maps", type=int, help="experimental inputs to sample (default per system)")
+     controls = commands.add_parser("controls")
+     controls.add_argument("--square-weights", type=Path, required=True)
+     controls.add_argument("--tase2-weights", type=Path, required=True)
+diff --git a/src/fermidiffusion/benchmark.py b/src/fermidiffusion/benchmark.py
+index 30b4486..047dd5c 100644
+--- a/src/fermidiffusion/benchmark.py
++++ b/src/fermidiffusion/benchmark.py
+@@ -25,7 +25,7 @@ TAGS = ("0", "0p05", "0p1", "5")
+ N_DRAWS = 300
+ BATCH_SIZE = 10
+ SEED = 20260818
+-SYSTEMS = ("square_lattice", "tase2", "nbse2")
++SYSTEMS = ("square_lattice", "tase2", "tase2_chiral", "nbse2")
+ 
+ 
+ def draw_file(output_dir, sigma_index: int) -> Path:
+diff --git a/src/fermidiffusion/grids.py b/src/fermidiffusion/grids.py
+index ccbe063..8fd34ec 100644
+--- a/src/fermidiffusion/grids.py
++++ b/src/fermidiffusion/grids.py
+@@ -1,16 +1,22 @@
+-"""Measured Nanonis grids (1H-NbSe2, 1H-TaSe2) cleaned into symmetrized QPI maps.
++"""Measured grids (Nanonis: 1H-NbSe2, 1H-TaSe2; Createc: 1T-TaSe2) cleaned into symmetrized QPI maps.
+ 
+ The steps, in order, for the dI/dV map (LIX) at one bias:
+ 
+ 1. Crop to the square ``crop`` region of odd size, so q = 0 is the centre that
+    ``c6_symmetrize`` rotates about. NbSe2: the tip changes at y ~ 153 A, so only
+-   the square below is kept.
++   the square below is kept. 1H-TaSe2: the dI/dV contrast drops below y ~ 62 A
++   (a tip change), so the 241 px square above it is kept.
+ 2. Remove each scan line's offset (the mean over x at fixed y) and a plane.
+    Slow-axis noise otherwise puts a streak on q_x = 0, which C6 symmetrization
+    turns into six spokes.
+ 3. Taper the extended ``defects`` to zero, with a Gaussian edge. NbSe2: one ~2 nm
+    defect at (102, 97) A, whose bias-dependent contrast otherwise dominates
+    q < 0.2 |G| (2026-10-14: it alone carries the non-dispersing small-q excess).
++   1H-TaSe2: ~1 nm point defects, found as peaks (> 8 robust sigmas) of the
++   bias-to-bias spread of dI/dV, radius = their half-maximum blob + 4 A (2026-10-15).
++   Unmasked they make every map one static picture (maps 600 mV apart at
++   r = 0.91, small-q band 2.5x the 0.3-0.9 |G| level); masked, 1.2x, and the maps
++   disperse (r = 0.36 at 600 mV).
+ 4. Hann window, |FFT|, and the q < Q_MASK peak set to the map's minimum.
+ 5. Hexagon correction: the linear map M that sends the six Bragg peaks of the
+    topography onto a perfect hexagon of the same mean |G| and orientation
+@@ -19,8 +25,13 @@ The steps, in order, for the dI/dV map (LIX) at one bias:
+    about 3.44 and 3.43 A), so compare in units of the measured |G|, not 1/A.
+ 6. Optionally ``c6_symmetrize`` (the project's c6sym branch).
+ 
+-``Grid.frame`` then puts a map into the frame of the simulated datasets: a Bragg
+-peak along +q_x, the window in units of |G|.
++``Grid.frame`` then puts a map into the frame of the simulated datasets: a reference
++peak along +q_x, the window in units of its |G|.
++
++The reference peaks are the atomic Bragg peaks of the topography for the 1H grids.
++The 1T-TaSe2 Createc grids sample every ~2.9 A, so the atomic Bragg peaks lie beyond
++the Nyquist limit (1.09 1/A); their reference is the six sqrt13 CDW peaks (0.573 1/A
++in the TaSe2 model) of the bias-averaged dI/dV |FFT|, and their "|G|" is |Q_CDW|.
+ 
+     grid = Grid.load("nbse2")
+     q, S = grid.qpi(k, symmetrize=True)          # 1/A, on the cropped grid
+@@ -36,18 +47,49 @@ from pathlib import Path
+ import numpy as np
+ from scipy.ndimage import gaussian_filter, map_coordinates, maximum_filter
+ 
++from .createc import read_specgrid
+ from .experiment import c6_symmetrize
+ from .nanonis import read_grid
+ 
+ REPO = Path(__file__).resolve().parents[2]
+ Q_MASK = 0.15                       # 1/A, radius of the masked q = 0 peak
+ 
+-# Per-grid settings: file, crop (odd square), defects as (x, y, radius) in A in the cropped frame.
++# Per-grid settings: file, crop (odd square), defects as (x, y, radius) in A in the cropped frame;
++# for the Createc grids also the dI/dV channel, no topography (the lattice comes from the dI/dV
++# |FFT|), the q-range of the six reference (CDW) peaks and the q = 0 mask, all in nominal 1/A.
+ GRIDS = {
+     "nbse2": dict(path=REPO / "data" / "nbse2_experiment" / "Grid Spectroscopy001.3ds",
+                   crop=np.s_[:165, :165], defects=[(102.0, 97.0, 12.0)]),
+     "1htase2": dict(path=REPO / "data" / "1Htase2_experiment" / "Grid Spectroscopy006.3ds",
+-                    crop=np.s_[:299, :299], defects=[]),          # defects not checked
++                    crop=np.s_[:241, 58:299],
++                    defects=[(46.9, 89.6, 9.4), (94.9, 243.2, 8.9), (116.3, 220.8, 10.0), (167.5, 182.4, 10.3),
++                             (174.9, 128.0, 8.8), (174.9, 162.1, 8.4), (20.3, 193.0, 8.3), (116.3, 67.2, 8.4),
++                             (114.1, 172.8, 9.2), (188.8, 27.7, 9.1), (186.7, 130.1, 11.5)]),
++    # 1T-TaSe2 (2026-10-15): monolayer without its last, noisier scan rows; bilayer AC' only the
++    # clean region below y = 12.5 nm (above it a dense cluster of defects). Defects: peaks of the
++    # 95th percentile over biases of the CDW-notched |deviation| (> 6 robust sigmas; many are
++    # strong at a few biases only, and pairs of them put fringes on the |FFT|). Monolayer: the tip
++    # changed during two bands of scan rows (y ~ 60-110 and 195-215 A), leaving a streak next to
++    # q_x = 0, hence destreak=1. Static peaks, present at 64-75 % of biases inside the model window:
++    # monolayer three pairs at 0.33 and 0.50 |Q_CDW| (a superstructure, perhaps a moire of the
++    # heterostructure; not folded CDW harmonics or Bragg peaks); bilayer AC' the folded atomic Bragg
++    # peak -4Q1+3Q2. The bilayer AC file is a single topograph, not a grid.
++    "1ttase2_monolayer": dict(path=REPO / "data" / "1Ttase2_monolayer_experiment" / "1T_TaSe2_monolayer.specgrid",
++                              crop=np.s_[:117, :117], channel="dI/dV", topography=None, peaks=(0.45, 0.75),
++                              q_mask=0.06, destreak=1, static_radius=0.03,
++                              static_peaks=[(-0.279, 0.056), (0.279, -0.056), (-0.186, -0.223), (0.186, 0.223),
++                                            (0.0, -0.186), (0.0, 0.186)],
++                              defects=[(17.3, 208.1, 9.9), (26.0, 199.5, 11.8), (66.5, 57.8, 7.3), (92.5, 78.1, 8.4),
++                                       (95.4, 101.2, 13.9), (101.2, 92.5, 12.4), (112.7, 69.4, 8.4), (121.4, 80.9, 15.0),
++                                       (121.4, 101.2, 15.0), (133.0, 80.9, 7.9), (190.8, 222.6, 7.9), (202.4, 72.3, 7.9),
++                                       (208.1, 130.1, 9.7), (213.9, 147.4, 10.5), (222.6, 211.0, 10.3), (225.5, 133.0, 13.4),
++                                       (225.5, 147.4, 15.0), (231.3, 199.5, 12.2), (242.8, 202.4, 8.7), (292.0, 49.1, 9.1),
++                                       (306.4, 115.6, 15.0), (323.8, 107.0, 7.9)]),
++    "1ttase2_bilayerACprime": dict(path=REPO / "data" / "1Ttase2_bilayerACprime_experiment"
++                                   / "1T_TaSe2_bilayerACprime.specgrid",
++                                   crop=np.s_[20:65, 0:45], channel="dI/dV", topography=None, peaks=(0.45, 0.75),
++                                   q_mask=0.06, defects=[(19.8, 48.2, 7.8), (34.0, 28.3, 11.6), (39.7, 39.7, 8.5)],
++                                   static_peaks=[(-0.197, -0.197), (0.197, 0.197)], static_radius=0.07),
+ }
+ 
+ 
+@@ -109,6 +151,14 @@ class Grid:
+     path: Path
+     crop: tuple
+     defects: list = field(default_factory=list)
++    channel: str = "LIX 1 omega (A)"
++    topography: str | None = "Z (m)"
++    peaks: tuple = (1.7, 2.5)          # 1/A, where the six reference peaks are searched
++    q_mask: float = Q_MASK
++    normalize: bool = False            # divide each spectrum by its median over bias (setpoint effect)
++    destreak: int = 0                  # half-width (FFT px) of the q_x ~ 0 streak replaced by its neighbours
++    static_peaks: list = field(default_factory=list)   # (qx, qy) 1/A of non-dispersing peaks to remove
++    static_radius: float = 0.03        # 1/A
+ 
+     @classmethod
+     def load(cls, name: str) -> "Grid":
+@@ -116,7 +166,7 @@ class Grid:
+ 
+     @cached_property
+     def raw(self):
+-        return read_grid(self.path)
++        return read_specgrid(self.path) if Path(self.path).suffix == ".specgrid" else read_grid(self.path)
+ 
+     @property
+     def bias(self) -> np.ndarray:
+@@ -128,8 +178,10 @@ class Grid:
+ 
+     @cached_property
+     def didv(self) -> np.ndarray:
+-        """LIX, the dI/dV, on the crop: (n, n, points)."""
+-        return self.raw.channels["LIX 1 omega (A)"][self.crop]
++        """The dI/dV channel on the crop: (n, n, points); with ``normalize``, each spectrum over
++        its median, as in the experimentalists' 1T-TaSe2 analysis (removes the setpoint effect)."""
++        d = self.raw.channels[self.channel][self.crop]
++        return d / np.median(d, axis=2, keepdims=True) if self.normalize else d
+ 
+     @cached_property
+     def weight(self) -> np.ndarray:
+@@ -143,9 +195,15 @@ class Grid:
+ 
+     @cached_property
+     def lattice(self) -> dict:
+-        """From the topography: the six Bragg vectors, mean |G| (1/A), orientation (deg), M."""
+-        z = plane_subtract(1e10 * self.raw.parameters["Z (m)"][self.crop])
+-        peaks = bragg_peaks(fourier(z), q_axis(z.shape[0], self.pixel))
++        """The six reference vectors, mean |G| (1/A), orientation (deg), M: from the topography,
++        or, without one, from the |FFT| of the line-cleaned dI/dV maps averaged over bias."""
++        if self.topography is not None:
++            z = plane_subtract(1e10 * self.raw.parameters[self.topography][self.crop])
++            F = fourier(z)
++        else:
++            F = np.mean([fourier(plane_subtract(m - m.mean(axis=0, keepdims=True)))
++                         for m in np.moveaxis(self.didv, -1, 0)], axis=0)
++        peaks = bragg_peaks(F, q_axis(F.shape[0], self.pixel), *self.peaks)
+         return dict(peaks=peaks, G=float(np.hypot(*peaks.T).mean()),
+                     angle=float(np.degrees(hexagon_angle(peaks))), M=hexagon_map(peaks))
+ 
+@@ -158,8 +216,19 @@ class Grid:
+             m = (m - (m * w).sum() / w.sum()) * w
+         q = q_axis(m.shape[0], self.pixel)
+         F = fourier(m)
++        if self.destreak:
++            # scan rows that changed with the tip leave a streak along q_y at small q_x, next
++            # to the q_x = 0 line the line-offset step removes: interpolate across it
++            c, w = len(q) // 2, self.destreak
++            left, right = F[c - w - 1], F[c + w + 1]
++            for i, col in enumerate(range(c - w, c + w + 1), 1):
++                F[col] = left + (right - left) * i / (2 * w + 2)
+         QX, QY = np.meshgrid(q, q, indexing="ij")
+-        F[np.hypot(QX, QY) < Q_MASK] = F[np.hypot(QX, QY) >= Q_MASK].min()
++        for px, py in self.static_peaks:
++            # a peak present at most biases (superstructure, folded Bragg peak): the median of a ring
++            d = np.hypot(QX - px, QY - py)
++            F[d < self.static_radius] = np.median(F[(d >= self.static_radius) & (d < 2 * self.static_radius)])
++        F[np.hypot(QX, QY) < self.q_mask] = F[np.hypot(QX, QY) >= self.q_mask].min()
+         F = unwarp(F, q, self.lattice["M"])
+         return q, (c6_symmetrize(F) if symmetrize else F)
+ 
+diff --git a/src/fermidiffusion/nbse2/experiment.py b/src/fermidiffusion/nbse2/experiment.py
+index bb13f5f..6812349 100644
+--- a/src/fermidiffusion/nbse2/experiment.py
++++ b/src/fermidiffusion/nbse2/experiment.py
+@@ -148,7 +148,9 @@ def main() -> None:
+     parser = argparse.ArgumentParser(description=__doc__,
+                                      formatter_class=argparse.RawDescriptionHelpFormatter)
+     parser.add_argument("--output", type=Path, required=True)
+-    prepare_inputs(parser.parse_args().output)
++    parser.add_argument("--grid", default="nbse2", help="the measured grid in grids.GRIDS (default: nbse2)")
++    args = parser.parse_args()
++    prepare_inputs(args.output, Grid.load(args.grid))
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/src/fermidiffusion/tase2/dataset.py b/src/fermidiffusion/tase2/dataset.py
+index 46e554e..7818b6d 100644
+--- a/src/fermidiffusion/tase2/dataset.py
++++ b/src/fermidiffusion/tase2/dataset.py
+@@ -1,6 +1,7 @@
+ """The 1T-TaSe2 training dataset: disorder-averaged QPI paired with the Fermi surface.
+ 
+-90 Hamiltonians of the 12-shell ensemble (60 / 15 / 15 for training /
++90 Hamiltonians of the 12-shell ensemble (or, with ``model="chiral"``, of the chiral
++ensemble, drawn from the same seeds with the same energies and enantiomers) (60 / 15 / 15 for training /
+ validation / test, disjoint by Hamiltonian), each at eight energies, one per
+ stratum of the band quantile range [0.04, 0.96], half of them in each CDW
+ enantiomer. Each QPI map is the mean of |FFT(drho)| over 100 configurations
+@@ -8,6 +9,7 @@ of 10 point impurities with |V| ~ U(3, 7) meV and random signs. ``ldos`` and
+ ``delta_ldos`` are configuration 0 only.
+ 
+     python -m fermidiffusion.tase2.dataset --output-dir results/tase2_12shell/dataset    # CPU
++    python -m fermidiffusion.tase2.dataset --model chiral --output-dir results/tase2_chiral/dataset
+ """
+ 
+ from __future__ import annotations
+@@ -20,7 +22,7 @@ import numpy as np
+ 
+ from ..metrics import adjacent_energy_correlation
+ from ..utils import sha256
+-from .model import band_energy_quantile, perturbed_hoppings
++from .model import MODELS, band_energy_quantile
+ from .tmatrix import fermi_canvas, impurity_ldos, qpi_canvas, qpi_lattice
+ 
+ LATTICE_SIZE = 64
+@@ -88,7 +90,8 @@ def simulate(t: dict, energy: float, eta_fermi: float, mirror: bool, sample_seed
+             "ldos": first[0].astype(np.float32), "delta_ldos": first[1].astype(np.float32)}
+ 
+ 
+-def generate(split: str, models: range | None = None, progress: bool = True) -> dict[str, np.ndarray]:
++def generate(split: str, models: range | None = None, progress: bool = True,
++             model: str = "12shell") -> dict[str, np.ndarray]:
+     """All samples of a split, or of the Hamiltonians numbered ``models`` within it."""
+     records = plan(split)
+     if models is not None:
+@@ -101,7 +104,7 @@ def generate(split: str, models: range | None = None, progress: bool = True) ->
+     for count, record in enumerate(records, 1):
+         if record["model_seed"] != current:
+             current = record["model_seed"]
+-            t, _ = perturbed_hoppings(current)
++            t, _ = MODELS[model](current)
+         energy, band_min, band_max = band_energy_quantile(t, record["energy_quantile"])
+         for key, value in simulate(t, energy, record["eta_fermi"], record["mirror"],
+                                    record["sample_seed"]).items():
+@@ -123,16 +126,16 @@ def generate(split: str, models: range | None = None, progress: bool = True) ->
+     return arrays
+ 
+ 
+-def build_dataset(output_dir) -> dict:
++def build_dataset(output_dir, model: str = "12shell") -> dict:
+     """Writes {train,validation,test}.npz and dataset.json."""
+     output_dir = Path(output_dir)
+     output_dir.mkdir(parents=True, exist_ok=True)
+     for split in SPLITS:
+-        np.savez_compressed(output_dir / f"{split}.npz", **generate(split))
+-    return describe(output_dir)
++        np.savez_compressed(output_dir / f"{split}.npz", **generate(split, model=model))
++    return describe(output_dir, model)
+ 
+ 
+-def describe(dataset_dir) -> dict:
++def describe(dataset_dir, model: str = "12shell") -> dict:
+     """dataset.json: size, Hamiltonian seeds and SHA256 of each split, basic checks,
+     and the QPI correlation between neighbouring energies (training set)."""
+     dataset_dir = Path(dataset_dir)
+@@ -149,6 +152,8 @@ def describe(dataset_dir) -> dict:
+         checks[f"{split}_qpis_distinct"] = len({q.tobytes() for q in qpi}) == len(qpi)
+     checks["hamiltonians_disjoint"] = all(not (a & b) for i, a in enumerate(seeds) for b in seeds[i + 1:])
+     report = {"files": files, "checks": checks, "adjacent_energy_qpi_correlation": adjacent}
++    if model != "12shell":
++        report = {"model": model, **report}
+     (dataset_dir / "dataset.json").write_text(json.dumps(report, indent=2) + "\n")
+     if not all(checks.values()):
+         raise SystemExit(f"dataset checks failed: {checks}")
+@@ -159,8 +164,9 @@ def main() -> None:
+     parser = argparse.ArgumentParser(description=__doc__,
+                                      formatter_class=argparse.RawDescriptionHelpFormatter)
+     parser.add_argument("--output-dir", type=Path, required=True)
++    parser.add_argument("--model", choices=sorted(MODELS), default="12shell")
+     args = parser.parse_args()
+-    print(json.dumps(build_dataset(args.output_dir)["checks"], indent=2))
++    print(json.dumps(build_dataset(args.output_dir, args.model)["checks"], indent=2))
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/src/fermidiffusion/tase2/model.py b/src/fermidiffusion/tase2/model.py
+index bbe45d6..b05d25d 100644
+--- a/src/fermidiffusion/tase2/model.py
++++ b/src/fermidiffusion/tase2/model.py
+@@ -6,7 +6,7 @@ triangular superlattice, fitted in 2023 to the DFT band along Gamma-M-K-Gamma.
+ band. Every vector of a shell carries the same hopping, so inversion, C6 and
+ the mirrors are kept.
+ 
+-Chiral model (for the planned rerun). t(R) from a Fourier transform of our own
++Chiral model (``MODELS["chiral"]``). t(R) from a Fourier transform of our own
+ PBE band on a 12 x 12 k-mesh (``data/chiral_tR_12x12.npy``; the DFT run is in
+ ``dft/``). The 12-vector shells split into two orbits of six with different
+ hoppings, which breaks the mirrors.
+@@ -110,6 +110,40 @@ def chiral_hoppings(tolerance: float = 1e-5):
+     return np.array(vectors), np.array(values)
+ 
+ 
++def chiral_hopping_map() -> dict[tuple[int, int], float]:
++    """The chiral model as {(n1, n2): t}, on-site (0, 0) included, for eps() and the T-matrix."""
++    vectors, values = chiral_hoppings()
++    n = np.rint(vectors @ np.linalg.inv(np.array([A1, A2]))).astype(int)
++    out = defaultdict(float)
++    for (n1, n2), value in zip(n, values):
++        out[(int(n1), int(n2))] += float(value)
++    return dict(out)
++
++
++def perturbed_chiral_hoppings(seed: int, shell_sigma: float = 0.08, global_sigma: float = 0.04,
++                              clip: tuple[float, float] = (0.8, 1.2)):
++    """One Hamiltonian of the chiral ensemble, drawn as ``perturbed_hoppings``: each shell
++    (both of its chiral orbits together, so the chirality is kept) times its own factor,
++    the whole band times a global one; the on-site energy stays. Returns (map, {shell: factor})."""
++    rng = np.random.default_rng(seed)
++    base = chiral_hopping_map()
++    groups = defaultdict(list)
++    for key in base:
++        groups[shell_index(*key)].append(key)
++    global_factor = float(np.clip(rng.normal(1.0, global_sigma), *clip))
++    factors, perturbed = {0: 1.0}, {(0, 0): base[(0, 0)]}
++    for shell, keys in sorted(groups.items()):
++        if shell == 0:
++            continue
++        factors[shell] = global_factor * float(np.clip(rng.normal(1.0, shell_sigma), *clip))
++        for key in keys:
++            perturbed[key] = float(base[key] * factors[shell])
++    return perturbed, factors
++
++
++MODELS = {"12shell": perturbed_hoppings, "chiral": perturbed_chiral_hoppings}
++
++
+ def chiral_eps(kxy) -> np.ndarray:
+     vectors, values = chiral_hoppings()
+     k = np.atleast_2d(np.asarray(kxy, dtype=float).reshape(-1, 2))
+diff --git a/tests/test_physics.py b/tests/test_physics.py
+index c333136..3056add 100644
+--- a/tests/test_physics.py
++++ b/tests/test_physics.py
+@@ -152,3 +152,18 @@ def test_nbse2_model_input_masks_cdw_and_bragg_peaks():
+     spiked = image.copy()
+     spiked[~band] = 1e6
+     np.testing.assert_allclose(model_input(spiked, 0.9), model_input(image, 0.9), rtol=1e-6)
++
++
++def test_chiral_hopping_map_and_ensemble():
++    """The chiral map reproduces chiral_eps; its ensemble keeps inversion and the chirality
++    (the two orbits of a 12-vector shell keep their ratio)."""
++    from fermidiffusion.tase2.lattice import k_grid
++    from fermidiffusion.tase2.model import chiral_eps, chiral_hopping_map, eps, perturbed_chiral_hoppings, shell_index
++
++    base = chiral_hopping_map()
++    k = k_grid(24)
++    np.testing.assert_allclose(eps(k, base), chiral_eps(k), atol=1e-9)
++    t, factors = perturbed_chiral_hoppings(1000)
++    assert all(t[(n1, n2)] == pytest.approx(t[(-n1, -n2)]) for n1, n2 in t)
++    for key, value in t.items():
++        assert value == pytest.approx(base[key] * factors[shell_index(*key)])
