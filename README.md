@@ -147,7 +147,7 @@ Training takes about two hours per model on a V100.
 
 The trained checkpoints (1.5 GB each), the raw measured grids and the one
 posterior file above GitHub's size limit are not in git. They are deposited on
-Zenodo: [DOI to be added](https://doi.org/10.5281/zenodo.XXXXXXX).
+Zenodo: [doi:10.5281/zenodo.24284695](https://doi.org/10.5281/zenodo.24284695).
 `results/*/weights.json` and `results/tase2_chiral/posteriors.json` give their
 file names and SHA256, and `data/*/README.md` those of the grids. After
 downloading:
@@ -157,8 +157,11 @@ python scripts/link_weights.py results/square_lattice --source /path/to/download
 ```
 
 links the checkpoints as `dcond64/weights/{noise_model,encoder}.pth`, where
-`pipeline.py` and `tests/test_published_draws.py` look for them. The grids go to
-`data/nbse2_experiment/` and `data/1Ttase2_monolayer_experiment/`.
+`pipeline.py` and `tests/test_published_draws.py` look for them (likewise for
+`results/nbse2` and `results/tase2_chiral`). The grids go to
+`data/nbse2_experiment/` and `data/1Ttase2_monolayer_experiment/`, and
+`tase2_chiral_dcond64_c6sym_posterior.npz` goes to
+`results/tase2_chiral/dcond64/experiment/c6sym/posterior.npz`.
 
 ## Tests
 
