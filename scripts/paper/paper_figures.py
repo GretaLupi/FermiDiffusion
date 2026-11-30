@@ -53,8 +53,8 @@ from pathlib import Path
 import numpy as np
 
 from panels import format_performance_axis, metric_panel, select_benchmark_representatives
-from style import (APS_SC, APS_W, AXIS_LW, FS_LABEL, FS_LEGEND, FS_PANEL, FS_TICK, GUIDE_LW, NEUTRAL_COLOR,
-                   QPI_PERCENTILES, SELECTED_COLOR, SERIES_COLORS, mask_patch, panel_label, save_figure, set_style,
+from style import (APS_SC, APS_W, AXIS_LW, FERMI_CMAP, FS_LABEL, FS_LEGEND, FS_PANEL, FS_TICK, GUIDE_LW, NEUTRAL_COLOR,
+                   QPI_CMAP, QPI_PERCENTILES, SELECTED_COLOR, SERIES_COLORS, mask_patch, panel_label, save_figure, set_style,
                    show_image, show_split)
 
 from fermidiffusion.benchmark import SIGMAS, draw_file
@@ -188,7 +188,8 @@ def image_block(fig, spec, rows, captions, title, mask=None):
     for row, (label, images, percentiles) in zip(axes, rows):
         for ax, image in zip(row, images):
             masked = mask is not None and percentiles == QPI_PERCENTILES
-            show_image(ax, image, percentiles, mask=mask if masked else None)
+            show_image(ax, image, percentiles, mask=mask if masked else None,
+                       cmap=QPI_CMAP if percentiles == QPI_PERCENTILES else FERMI_CMAP)
             if masked:
                 nbse2_mask(ax)
             ax.set_axis_off()
@@ -369,7 +370,7 @@ def split_strip(fig, spec, data, shown, failed, mask, title):
         show_split(qpi_ax, ex["measured_qpi"][m], ex["simulated_qpi"][m], mask=mask, seam=(0.17, 1.0))
         if mask is not None:
             nbse2_mask(qpi_ax)
-        show_image(fermi_ax, ex["sample"][m], FULL_RANGE)
+        show_image(fermi_ax, ex["sample"][m], FULL_RANGE, cmap=FERMI_CMAP)
         color = NEUTRAL_COLOR if bias == failed else "black"
         qpi_ax.set_title(f"{bias:.0f} mV".replace("-", "\u2212"), fontsize=FS_LEGEND, pad=1.5, color=color)
         qpi_ax.text(0.5, 0.03, f"$r$={short(ex['r'][m], 2)}", transform=qpi_ax.transAxes, ha="center", va="bottom",

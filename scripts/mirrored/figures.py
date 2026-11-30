@@ -31,7 +31,7 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(REPO / "scripts" / "paper"), str(REPO / "src")]
-from style import (APS_W, FERMI_PERCENTILES, FS_LEGEND, FS_PANEL, GUIDE_LW, NEUTRAL_COLOR, QPI_PERCENTILES,  # noqa: E402
+from style import (APS_W, FERMI_CMAP, FERMI_PERCENTILES, FS_LEGEND, FS_PANEL, GUIDE_LW, NEUTRAL_COLOR, QPI_CMAP, QPI_PERCENTILES,  # noqa: E402
                    SERIES_COLORS, panel_label, save_figure, set_style, show_image)
 
 from fermidiffusion import square_lattice as sq  # noqa: E402
@@ -136,7 +136,7 @@ def dataset_figure(plt, run: Path, out: Path) -> dict:
                                           ((1, 0), np.log(test["fermi"][i]), FULL_RANGE, "FS"),
                                           ((1, 1), np.log(test["fermi"][j]), FULL_RANGE, "FS")):
             ax = fig.add_subplot(cell[a, b])
-            show_image(ax, image, pct)
+            show_image(ax, image, pct, cmap=QPI_CMAP if label == "QPI" else FERMI_CMAP)
             frame(ax)
             if a == 0:
                 h, e = test["hoppings"][i if b == 0 else j], test["energy"][i if b == 0 else j]
@@ -243,7 +243,7 @@ def degeneracy_figure(plt, run: Path, out: Path) -> dict:
         slots = [0, 1, 2, *range(4, 4 + len(sel)), 9]
         for c, (slot, (image, pct, color)) in enumerate(zip(slots, images)):
             ax = fig.add_subplot(top[r, slot])
-            show_image(ax, image, pct)
+            show_image(ax, image, pct, cmap=QPI_CMAP if c == 0 else FERMI_CMAP)     # the input QPI, then Fermi surfaces
             frame(ax, color, lw=1.4 if color else 0.6)
             if r == 0:
                 ax.set_title(headers[slot] if slot < 9 else "U-Net", fontsize=FS_LEGEND, pad=2)

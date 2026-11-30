@@ -14,7 +14,7 @@ import numpy as np
 
 from common import DEGENERATE, FIGURES, OUTPUT, REPO, RUNS, draws, nearer_maxmetric, partner, split
 from paper_figures import nbse2_mask, short
-from style import (APS_SC, APS_W, AXIS_LW, FERMI_PERCENTILES, FS_LEGEND, FS_PANEL, GUIDE_LW, NEUTRAL_COLOR,
+from style import (APS_SC, APS_W, AXIS_LW, FERMI_CMAP, FERMI_PERCENTILES, FS_LEGEND, FS_PANEL, GUIDE_LW, NEUTRAL_COLOR,
                    QPI_PERCENTILES, SERIES_COLORS, panel_label, save_figure, set_style, show_image, show_split)
 
 from fermidiffusion.nbse2 import dataset as nbse2_dataset, model as nbse2_model
@@ -187,7 +187,7 @@ def examples_figure():
                         nbse2_mask(ax)
                     ax.set_title(f"{p}th, MM = {short(values[index], 2)}", fontsize=FS_LEGEND - 1, pad=2)
                 else:
-                    show_image(ax, archive[key][index], FERMI_PERCENTILES)
+                    show_image(ax, archive[key][index], FERMI_PERCENTILES, cmap=FERMI_CMAP)
                 frame(ax)
                 if j == 0 and col == 0:
                     ax.set_ylabel(label, fontsize=FS_LEGEND)

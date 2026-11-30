@@ -23,7 +23,7 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(REPO / "scripts" / "paper"), str(REPO / "src")]
-from style import (APS_W, AXIS_LW, FERMI_PERCENTILES, FS_LABEL, FS_LEGEND, FS_PANEL, GUIDE_LW,  # noqa: E402
+from style import (APS_W, AXIS_LW, FERMI_CMAP, FERMI_PERCENTILES, FS_LABEL, FS_LEGEND, FS_PANEL, GUIDE_LW,  # noqa: E402
                    NEUTRAL_COLOR, SERIES_COLORS, panel_label, save_figure, set_style, show_image)
 
 from fermidiffusion.tase2.broadening import ETAS, draws_dir, test_file  # noqa: E402
@@ -113,14 +113,14 @@ def main() -> None:
             if with_draws:
                 ax = fig.add_subplot(grid[pred_row, c])
                 prediction, mm = draws[eta][index]
-                show_image(ax, prediction, FERMI_PERCENTILES)
+                show_image(ax, prediction, FERMI_PERCENTILES, cmap=FERMI_CMAP)
                 frame(ax)
                 ax.text(0.03, 0.04, f"MM={mm:.2f}", color="white", fontsize=FS_LEGEND - 1, transform=ax.transAxes)
                 if c == 2:
                     ax.set_ylabel("Prediction", fontsize=FS_LEGEND)
         if with_draws:
             ax = fig.add_subplot(grid[pred_row, 0])
-            show_image(ax, np.log(test["fermi"][index]), FERMI_PERCENTILES)
+            show_image(ax, np.log(test["fermi"][index]), FERMI_PERCENTILES, cmap=FERMI_CMAP)
             frame(ax)
             ax.set_ylabel("Target", fontsize=FS_LEGEND)
     fig.text(0.01, 1 - 0.12 / (top_height + bottom_height), "a)", fontweight="bold", fontsize=FS_PANEL, va="top")

@@ -35,7 +35,7 @@ from pathlib import Path
 from common import REPO, split, targets
 from panels import add_comparison_groups
 from paper_figures import nbse2_mask
-from style import APS_SC, FERMI_PERCENTILES, FS_LABEL, FS_PANEL, QPI_PERCENTILES, set_style, show_image
+from style import APS_SC, FERMI_CMAP, FERMI_PERCENTILES, FS_LABEL, FS_PANEL, QPI_PERCENTILES, set_style, show_image
 
 from fermidiffusion.nbse2.experiment import masks
 
@@ -75,7 +75,7 @@ def draw(plt):
             show_image(axes[f"{letter}_qpi_{row}"], data["qpi"][index], qpi_window, smoothing, mask=mask)
             if mask is not None:
                 nbse2_mask(axes[f"{letter}_qpi_{row}"])
-            show_image(axes[f"{letter}_fermi_{row}"], target, FERMI_PERCENTILES)
+            show_image(axes[f"{letter}_fermi_{row}"], target, FERMI_PERCENTILES, cmap=FERMI_CMAP)
     # the (c) header starts where the (a) header does
     anchor = axes["a_qpi_top"]
     anchor.apply_aspect()
