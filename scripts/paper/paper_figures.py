@@ -66,8 +66,8 @@ REPO = Path(__file__).resolve().parents[2]
 DIM = 64
 FULL_RANGE = (0.0, 100.0)       # Fermi surfaces on their whole log scale, as in Figs. 1-2
 # NbSe2 (Figs. 4 and 6, run nbse2_tip): scripts/nbse2_tip/paper_figures.py, which uses the functions below
-BENCHMARKS = (("square_mirrored", "Square lattice", "fig3_square_lattice"),
-              ("tase2_chiral", r"1T-TaSe$_2$", "fig5_tase2"))
+BENCHMARKS = (("square_mirrored", "fig3_square_lattice"),
+              ("tase2_chiral", "fig5_tase2"))
 # run, title, biases shown (mV), a bias where the round trip fails, working window (mV) or None
 # The colour of a run is set by its position here: the nbse2 entry (the earlier NbSe2 run, not drawn here) keeps
 # 1T-TaSe2 in the second colour, and scripts/nbse2_tip/paper_figures.py appends nbse2_tip in the third.
@@ -279,8 +279,8 @@ def energy_r_panel(ax, cut: dict, r: np.ndarray, random: dict) -> None:
             color="0.3", zorder=8)
 
 
-def benchmark_figure(plt, run: Path, title: str, stem: Path, measured_window: tuple | None = None) -> dict:
-    """The benchmark figure (Fig. 4 layout). With ``measured_window`` (meV), panel (f) shades that range of true
+def benchmark_figure(plt, run: Path, stem: Path, measured_window: tuple | None = None) -> dict:
+    """The benchmark figure (Fig. 4 layout), its map panels titled by what they show; the caption names the system. With ``measured_window`` (meV), panel (f) shades that range of true
     energies and puts the median-error label in its lower right corner."""
     data = load_benchmark(run)
     mask = masks()[1] if run.name.startswith("nbse2") else None
@@ -296,10 +296,10 @@ def benchmark_figure(plt, run: Path, title: str, stem: Path, measured_window: tu
     maps = rows[0].subgridspec(1, 2, wspace=0.13)
     rng = np.random.default_rng(7)
     image_block(fig, maps[0, 0], [("Target", ex["target"], FULL_RANGE), ("Prediction", ex["prediction"], FULL_RANGE)],
-                [f"MM={short(v, 3)}" for v in ex["maxmetric"]], f"a) {title}")
+                [f"MM={short(v, 3)}" for v in ex["maxmetric"]], "a) Fermi surface")
     image_block(fig, maps[0, 1], [("Input", ex["qpi"], QPI_PERCENTILES),
                                   ("Re-simulated", ex["simulated_qpi"], QPI_PERCENTILES)],
-                [f"$r$={short(v, 2)}" for v in ex["r"]], "b) Round trip", mask)
+                [f"$r$={short(v, 2)}" for v in ex["r"]], "b) QPI", mask)
 
     plots = rows[1].subgridspec(1, 4, wspace=wspace)
     mm_ax, r_ax, energy_ax, cut_ax = (fig.add_subplot(plots[0, k]) for k in range(4))
@@ -522,8 +522,7 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=REPO / "figures" / "paper")
     args = parser.parse_args()
     plt = set_style()
-    summary = {key: benchmark_figure(plt, REPO / "results" / key, title, args.output / stem)
-               for key, title, stem in BENCHMARKS}
+    summary = {key: benchmark_figure(plt, REPO / "results" / key, args.output / stem) for key, stem in BENCHMARKS}
     for key in EXPERIMENT_FIGURES:
         summary[f"experiment_{key}"] = experiment_figure(plt, key, args.output)
     print(json.dumps(summary, indent=1))

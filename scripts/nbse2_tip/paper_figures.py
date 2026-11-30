@@ -37,7 +37,7 @@ def main() -> None:
     with np.load(RUN / "experiment" / "inputs.npz") as data:
         bias = data["bias_mV"]
     window = (float(bias.min()), float(bias.max()))
-    print(json.dumps(pf.benchmark_figure(plt, RUN, r"NbSe$_2$", OUT / "fig4_nbse2_tip", measured_window=window)))
+    print(json.dumps(pf.benchmark_figure(plt, RUN, OUT / "fig4_nbse2_tip", measured_window=window)))
 
     pf.EXPERIMENTS = pf.EXPERIMENTS + ((RUN.name, r"1H-NbSe$_2$", (50, 140, 230, 320), None, None),)
     pf.EXPERIMENT_FIGURES[RUN.name] = ("fig6_experiment_tip", (-290.0, 600.0), (300.0, 230.0, "right"),

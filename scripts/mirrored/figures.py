@@ -183,7 +183,7 @@ def training_figure(plt, run: Path, out: Path) -> dict:
 # --------------------------------------------------------------------- Fig. 3 ----
 def fig3(plt, run: Path, out: Path) -> dict:
     import paper_figures
-    return paper_figures.benchmark_figure(plt, run, "Square lattice", REPO / "figures" / "paper" / "fig3_square_lattice")
+    return paper_figures.benchmark_figure(plt, run, REPO / "figures" / "paper" / "fig3_square_lattice")
 
 
 # --------------------------------------------------------------- degeneracy ----

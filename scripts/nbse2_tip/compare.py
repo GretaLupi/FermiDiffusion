@@ -301,7 +301,7 @@ def figures() -> None:
     plt = set_style()
     FIGURES.mkdir(parents=True, exist_ok=True)
     label = {"nbse2_tip": "tip model", "nbse2_tip4": "tip model, 4 maps"}[RUN.name]
-    print(json.dumps(pf.benchmark_figure(plt, RUN, rf"NbSe$_2$, {label}", FIGURES / f"fig4_{RUN.name}"), indent=1))
+    print(json.dumps(pf.benchmark_figure(plt, RUN, FIGURES / f"fig4_{RUN.name}"), indent=1))
     # biases spread over the whole range, 90 mV apart, and no working window: the tip model passes the
     # random-cut test from 20 to 350 mV (it still fails at -10, 110 and 380 mV, visible in panel b)
     pf.EXPERIMENTS = pf.EXPERIMENTS + ((RUN.name, rf"1H-NbSe$_2$, {label}", (50, 140, 230, 320), None, None),)
