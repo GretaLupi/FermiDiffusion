@@ -1,0 +1,15 @@
+{
+  "note": "Checkpoint with the lowest validation loss of the rejected retraining (it failed the measured-map check, dcond64/acceptance.json). Only in Greta's Triton scratch, not in FF_shared.",
+  "dcond64": {
+    "noise_model": {
+      "path": "/scratch/work/lupig1/runs/nbse2_tip4/dcond64/weights/noise_model.pth",
+      "bytes": 1535533563,
+      "sha256": "eac289c8e05351896d5616940733a1ed44c44365531fb46ba60204d6bf35fed9"
+    },
+    "encoder": {
+      "path": "/scratch/work/lupig1/runs/nbse2_tip4/dcond64/weights/encoder.pth",
+      "bytes": 310479,
+      "sha256": "a126c8b49dd7d6cedb6466dab3816391090767f3722ee261248c1e8bca808c01"
+    }
+  }
+}

@@ -3,10 +3,16 @@
     python scripts/paper/fig2_training.py [--output figures/paper]
         -> fig2_training.svg, and .pdf and .png when Inkscape is found
 
-(a) Square lattice: test samples 11 (a ring around Gamma) and 1 (arcs around the zone
-corner) of results/square_lattice. (b) 1T-TaSe2, chiral model: training samples 3 and 30
-of results/tase2_chiral (band quantiles 0.66 and 0.35). Fermi surfaces on the log scale
-the network sees.
+(a) Square lattice: test samples 362 and 367 of results/square_mirrored, a mirror pair
+(t', t'', E) = (0.48, -0.55, 1.66) and (-0.48, 0.55, -1.66). Their QPI maps correlate at
+r = 0.99 while the Fermi surfaces differ by a shift of (pi, pi), so that each map has two
+valid Fermi surfaces. (b) 1H-NbSe2: training maps 469 and 148 of results/nbse2_tip, the
+Hamiltonians and energies of the earlier panel (band quantiles 0.63 and 0.11; 104 meV above
+and 182 meV below half filling), seen through the tip at 3.9 and 1.8 A, with the pixels
+masked in the model input in grey. Until 2026-11-30 the panels showed results/square_lattice
+(test samples 11 and 1) and results/nbse2 without the tip (training samples 234 and 74).
+Fermi surfaces on the log scale the network sees; square-lattice display smoothing as in
+the earlier Fig. 2.
 
 (c) The U-Net schematic, drawn by hand in Inkscape (assets/fig2c_unet.svg), with text
 converted to paths (Inkscape 1.4), ids prefixed "fig2c-" and stroke joins and caps written
@@ -28,13 +34,16 @@ from pathlib import Path
 
 from common import REPO, split, targets
 from panels import add_comparison_groups
+from paper_figures import nbse2_mask
 from style import APS_SC, FERMI_PERCENTILES, FS_LABEL, FS_PANEL, QPI_PERCENTILES, set_style, show_image
+
+from fermidiffusion.nbse2.experiment import masks
 
 ASSET = Path(__file__).resolve().parent / "assets" / "fig2c_unet.svg"
 STEM = "fig2_training"
 # system, split, samples (top, bottom), title, QPI colour window, QPI display smoothing (px)
-PAIRS = (("square", "test", (11, 1), "Square lattice", QPI_PERCENTILES, 1.0),
-         ("tase2_chiral", "train", (3, 30), r"1T-TaSe$_2$", (40.0, 99.9), 1.0))
+PAIRS = (("square_mirrored", "test", (362, 367), "Square lattice", QPI_PERCENTILES, 1.0),
+         ("nbse2_tip", "train", (469, 148), r"1H-NbSe$_2$", QPI_PERCENTILES, 0.0))
 TOP = APS_SC * 0.64      # inches: (a, b) with their headers, as in the earlier Fig. 2
 HEADER = 0.30            # inches: the (c) header row
 BOTTOM = 0.04            # inches below the schematic
@@ -61,8 +70,11 @@ def draw(plt):
     for letter, (system, name, rows, _, qpi_window, smoothing) in zip("ab", PAIRS):
         data = split(system, name)
         fermi = targets(data["fermi"][list(rows)])
+        mask = masks()[1] if system.startswith("nbse2") else None
         for row, index, target in zip(("top", "bottom"), rows, fermi):
-            show_image(axes[f"{letter}_qpi_{row}"], data["qpi"][index], qpi_window, smoothing)
+            show_image(axes[f"{letter}_qpi_{row}"], data["qpi"][index], qpi_window, smoothing, mask=mask)
+            if mask is not None:
+                nbse2_mask(axes[f"{letter}_qpi_{row}"])
             show_image(axes[f"{letter}_fermi_{row}"], target, FERMI_PERCENTILES)
     # the (c) header starts where the (a) header does
     anchor = axes["a_qpi_top"]

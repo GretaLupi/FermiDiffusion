@@ -1,0 +1,20 @@
+eta 1 meV: test maps written
+eta 1.5 meV: test maps written
+eta 2 meV: test maps written
+eta 3 meV: test maps written
+eta 4 meV: test maps written
+eta 6 meV: test maps written
+eta 8 meV: test maps written
+eta 10 meV: test maps written
+eta 15 meV: test maps written
+eta 20 meV: test maps written
+eta 1 meV: inputs and oracle done, adjacent r 0.320
+eta 1.5 meV: inputs and oracle done, adjacent r 0.402
+eta 2 meV: inputs and oracle done, adjacent r 0.449
+eta 3 meV: inputs and oracle done, adjacent r 0.469
+eta 4 meV: inputs and oracle done, adjacent r 0.475
+eta 6 meV: inputs and oracle done, adjacent r 0.487
+eta 8 meV: inputs and oracle done, adjacent r 0.399
+eta 10 meV: inputs and oracle done, adjacent r 0.300
+eta 15 meV: inputs and oracle done, adjacent r 0.137
+eta 20 meV: inputs and oracle done, adjacent r 0.067

@@ -20,7 +20,7 @@ from fermidiffusion.metrics import maxmetric
 from fermidiffusion.model import DDPM, GlobalNoise, SeededNoise, load_config, load_trained
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNS = {"square_lattice": ROOT / "results" / "square_lattice", "nbse2": ROOT / "results" / "nbse2",
+RUNS = {"square_mirrored": ROOT / "results" / "square_mirrored", "nbse2_tip": ROOT / "results" / "nbse2_tip",
         "tase2_chiral": ROOT / "results" / "tase2_chiral"}
 BATCH = 10
 
@@ -42,9 +42,10 @@ def compare(new: np.ndarray, published: np.ndarray, targets: np.ndarray | None =
         assert [maxmetric(a, t) for a, t in zip(new, targets)] == [maxmetric(b, t) for b, t in zip(published, targets)]
 
 
-@pytest.mark.parametrize("run", sorted(RUNS))
+@pytest.mark.parametrize("run", ("nbse2_tip", "tase2_chiral"))
 def test_benchmark(run):
-    """sigma = 0: the first BATCH of the 300 draws."""
+    """sigma = 0: the first BATCH of the 300 draws. (The square-lattice benchmark was drawn in batches by
+    square_mirrored.benchmark_job; its draws are checked through the controls below, which use per-sample seeds.)"""
     ddpm, noise_model, encoder = models(run)
     with np.load(RUNS[run] / "dcond64" / "benchmark" / "maxmetric_sigma_0.npz") as data:
         published, qpis, targets = data["predictions"][:BATCH], data["qpis"][:BATCH], data["targets"][:BATCH]
@@ -61,7 +62,7 @@ def test_benchmark(run):
     compare(new, published, targets)
 
 
-@pytest.mark.parametrize("run,branch", [("nbse2", "raw"), ("nbse2", "c6sym"), ("tase2_chiral", "c6sym")])
+@pytest.mark.parametrize("run,branch", [("nbse2_tip", "c6sym"), ("tase2_chiral", "c6sym")])
 def test_posterior(run, branch):
     """The first BATCH draws for experimental input 0."""
     path = RUNS[run] / "dcond64" / "experiment" / branch / "posterior.npz"
@@ -81,17 +82,17 @@ def test_posterior(run, branch):
 @pytest.mark.parametrize("condition", ("w3", "shuffled_w3"))
 def test_controls(condition):
     """Square lattice: the first BATCH test samples of one control condition."""
-    run = "square_lattice"
+    run = "square_mirrored"
     ddpm, noise_model, encoder = models(run)
-    with np.load(ROOT / "results" / "paper" / "controls" / f"square_{condition}.npz") as data:
+    with np.load(ROOT / "results" / "paper" / "controls" / f"{run}_{condition}.npz") as data:
         published, order, seeds = data["predictions"][:BATCH], data["qpi_indices"][:BATCH], data["seeds"][:BATCH]
-        w = float(data["guidance_scale"])
+        items, w = data["dataset_indices"][:BATCH], float(data["guidance_scale"])
     test = load_split(RUNS[run] / "dataset" / "test.npz")
     qpis = np.stack([scale_map(q.astype(np.float32)) for q in test["qpi"]])
     with torch.no_grad():
         context = encoder(torch.from_numpy(qpis[order]).unsqueeze(1).cuda())
         new = ddpm.sample(noise_model, context, w, SeededNoise(seeds, ddpm.num_timesteps))[:, 0].cpu().numpy()
-    compare(new, published, np.log(test["fermi"][:BATCH].astype(np.float64)))
+    compare(new, published, np.log(test["fermi"][items].astype(np.float64)))
 
 
 def test_schedule_matches_published():

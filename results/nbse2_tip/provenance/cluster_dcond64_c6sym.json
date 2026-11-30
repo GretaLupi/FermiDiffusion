@@ -1,0 +1,18 @@
+{
+  "stage": "cluster_dcond64_c6sym",
+  "status": "completed",
+  "started": 1795630802.060413,
+  "slurm_job_id": "21848518",
+  "hostname": "csl36.int.triton.aalto.fi",
+  "python": "3.12.13",
+  "packages": {
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.9.1",
+    "torch": "2.10.0",
+    "torchvision": "0.25.0",
+    "diffusers": "0.32.2",
+    "fermidiffusion": "1.0.0"
+  },
+  "finished": 1795630818.7653956
+}

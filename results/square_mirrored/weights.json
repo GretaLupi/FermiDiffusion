@@ -1,0 +1,15 @@
+{
+  "note": "Checkpoints with the lowest validation loss (d_cond = 64: epoch 120 of 125, validation loss 0.00125), as used for every result here. Not in git (1.5 GB); in the shared Triton folder FF_shared. Trained by Slurm job 21822480 (2026-11-24, 9 h 18 min on one V100).",
+  "dcond64": {
+    "noise_model": {
+      "path": "/scratch/work/moustaa1/FF_shared/weights/square_mirrored/dcond64/Noise_model_square_mirrored_dcond64_best.pth",
+      "bytes": 1535533563,
+      "sha256": "a0082cc9a23e63757b91ff052fa797fd12eec881fecd956027ba00a2a9b261ef"
+    },
+    "encoder": {
+      "path": "/scratch/work/moustaa1/FF_shared/weights/square_mirrored/dcond64/Encoder_square_mirrored_dcond64_best.pth",
+      "bytes": 310479,
+      "sha256": "de9bf6e7008548754aad6ca97c18067218ff54c4db8d97ad0b59382cd3ea0f34"
+    }
+  }
+}

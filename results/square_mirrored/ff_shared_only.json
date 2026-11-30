@@ -1,0 +1,13 @@
+{
+  "note": "Files of this run kept only in the shared Triton folder (not in git): the train split is over GitHub's 100 MB limit, the two sigma = 0 halves are sampling shards (merged in dcond64/benchmark/maxmetric_sigma_0.npz, which is in git), and the baseline networks are checkpoints. Copy them to the same paths under results/square_mirrored/ to rerun scripts/mirrored/figures.py (it reads the train split) or the baselines stage. Diffusion checkpoints: weights.json.",
+  "root": "/scratch/work/moustaa1/FF_shared/runs/square_mirrored",
+  "files": {
+    "dataset/train.npz": {"bytes": 156028227, "sha256": "b69bc63d2e58761aa12d512eb40997004c5ed5a3bed3344e17a00ab8ef32a90b"},
+    "dcond64/benchmark/maxmetric_sigma_0_part0.npz": {"bytes": 9470416, "sha256": "b939a129fbdf91d60e8703f957bed3b65a720e5670c3122e3857631c8baaaa67"},
+    "dcond64/benchmark/maxmetric_sigma_0_part1.npz": {"bytes": 9476765, "sha256": "5384856557baafaf9bee9735a5d83ae51cf36080889f6790f90862cc95f7e42c"},
+    "dcond64/baselines/energy_paper.pt": {"bytes": 6804361, "sha256": "bc7dfe2d527e4ec05d378911d41ca32590dcf41003d269f8833930c96cbfe7de"},
+    "dcond64/baselines/energy_wide.pt": {"bytes": 6804319, "sha256": "d874a579ec4cbba15789e798ace7566d0010e56677c836a5f11c10de5c550f85"},
+    "dcond64/baselines/unet_paper.pt": {"bytes": 7731445, "sha256": "989359321d5826eb54a57d9bed6567487a09738841cabc94c9de82507cdf83a5"},
+    "dcond64/baselines/unet_wide.pt": {"bytes": 7731375, "sha256": "40d99bc51f4a3a1e1fc02fc8835359c965b0e19316f817408552e00a3bd1ebe2"}
+  }
+}

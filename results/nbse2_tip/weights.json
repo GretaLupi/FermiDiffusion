@@ -1,0 +1,15 @@
+{
+  "note": "Checkpoint with the lowest validation loss (d_cond = 64: epoch 115 of 125), as used for every result here. Not in git (1.5 GB); in the shared Triton folder FF_shared, copied from /scratch/work/lupig1/runs/nbse2_tip (same SHA256). scripts/link_weights.py links them as <run>/dcond<D>/weights/{noise_model,encoder}.pth.",
+  "dcond64": {
+    "noise_model": {
+      "path": "/scratch/work/moustaa1/FF_shared/weights/nbse2_tip/dcond64/Noise_model_nbse2_tip_dcond64_best.pth",
+      "bytes": 1535533563,
+      "sha256": "51c3d5dade8eaf66f04c7a83f54198df02843f5913e33869ed9823d08e0f8aa3"
+    },
+    "encoder": {
+      "path": "/scratch/work/moustaa1/FF_shared/weights/nbse2_tip/dcond64/Encoder_nbse2_tip_dcond64_best.pth",
+      "bytes": 310479,
+      "sha256": "3a1a84a47b2c85aa064b54dcd584d61040c662aced5654bf48a931e2682686a5"
+    }
+  }
+}

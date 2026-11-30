@@ -1,0 +1,19 @@
+{
+  "stage": "dataset",
+  "status": "failed",
+  "started": 1795683815.462999,
+  "slurm_job_id": "21875009",
+  "hostname": "csl1.int.triton.aalto.fi",
+  "python": "3.12.13",
+  "packages": {
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.9.1",
+    "torch": "2.10.0",
+    "torchvision": "0.25.0",
+    "diffusers": "0.32.2",
+    "fermidiffusion": "1.0.0"
+  },
+  "error": "SystemExit(\"dataset checks failed: {'train_finite': True, 'train_fermi_positive': True, 'train_qpis_distinct': True, 'validation_finite': True, 'validation_fermi_positive': True, 'validation_qpis_distinct': True, 'test_finite': True, 'test_fermi_positive': True, 'test_qpis_distinct': True, 'test_fixed_z_finite': True, 'test_fixed_z_fermi_positive': True, 'test_fixed_z_qpis_distinct': True, 'hamiltonians_disjoint': True, 'adjacent_energy_qpi_correlation_below_0_4': False}\")",
+  "finished": 1795684503.551743
+}

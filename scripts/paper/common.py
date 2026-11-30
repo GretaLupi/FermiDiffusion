@@ -8,11 +8,16 @@ from fermidiffusion.metrics import maxmetric  # noqa: F401  (re-exported for the
 from fermidiffusion.square_lattice import dispersion
 
 REPO = Path(__file__).resolve().parents[2]
-RUNS = {"square": REPO / "results" / "square_lattice", "nbse2": REPO / "results" / "nbse2",
-        "tase2_chiral": REPO / "results" / "tase2_chiral"}
+# The runs of the paper. "nbse2" is the paper's NbSe2 run, the model trained on the QPI seen through the tip
+# (results/nbse2_tip), so that every script that reads NbSe2 results through RUNS["nbse2"] reads that run.
+RUNS = {"square_mirrored": REPO / "results" / "square_mirrored", "nbse2": REPO / "results" / "nbse2_tip",
+        "nbse2_tip": REPO / "results" / "nbse2_tip", "tase2_chiral": REPO / "results" / "tase2_chiral"}
+# Families where every QPI map has two valid Fermi surfaces: the target and the target shifted by (pi, pi),
+# which is the Fermi surface of the mirror partner (-t', -t'', -E). Predictions are scored against the nearer one.
+DEGENERATE = ("square_mirrored",)
 OUTPUT = REPO / "results" / "paper"
 FIGURES = REPO / "figures" / "appendix"
-TITLES = {"square": "Square lattice", "nbse2": r"NbSe$_2$", "tase2_chiral": r"TaSe$_2$"}
+TITLES = {"square_mirrored": "Square lattice", "nbse2": r"NbSe$_2$", "nbse2_tip": r"NbSe$_2$", "tase2_chiral": r"TaSe$_2$"}
 SIGMA_TAGS = ("0", "0p05", "0p1", "5")
 
 
@@ -45,3 +50,20 @@ def band_quantile(system: str, test: dict) -> np.ndarray:
     if "energy_quantile" in test:
         return np.asarray(test["energy_quantile"], dtype=float)
     return np.array([np.mean(dispersion(h, 64) < e) for h, e in zip(test["hoppings"], test["energy"])])
+
+
+def partner(image: np.ndarray) -> np.ndarray:
+    """The other valid answer of a degenerate family: the image shifted by (pi, pi)."""
+    return np.roll(image, (image.shape[-2] // 2, image.shape[-1] // 2), axis=(-2, -1))
+
+
+def score(system: str, prediction: np.ndarray, target: np.ndarray) -> float:
+    """MaxMetric of a prediction, for a degenerate family against the nearer of its two valid answers."""
+    value = maxmetric(prediction, target)
+    return max(value, maxmetric(prediction, partner(target))) if system in DEGENERATE else value
+
+
+def nearer_maxmetric(system: str, archive: dict) -> np.ndarray:
+    """MaxMetric of stored draws (benchmark files), against the nearer valid answer for a degenerate family."""
+    values = np.asarray(archive["maxmetric"], dtype=float)
+    return np.maximum(values, archive["partner_maxmetric"]) if system in DEGENERATE else values

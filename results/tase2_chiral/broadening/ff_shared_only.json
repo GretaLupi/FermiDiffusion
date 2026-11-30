@@ -1,0 +1,82 @@
+{
+ "note": "Inputs and draws of the energy-resolution test, kept only in the shared Triton folder (not in git, 150 MB). inputs/test_eta_<eta>.npz are the 120 chiral TaSe2 test maps re-simulated at the LDOS broadening eta (meV) (`python -m fermidiffusion.tase2.broadening inputs`, CPU, deterministic); draws/eta_<eta>/maxmetric_sigma_0.npz are the 300 sigma = 0 draws of the d_cond = 64 model for each broadened set (`... sample`, one GPU array task per eta). eta = 1 meV uses the stored benchmark draws of results/tase2_chiral/dcond64/benchmark. Copy them to the same paths here to rerun `... analyse` or scripts/paper/broadening_figure.py.",
+ "root": "/scratch/work/moustaa1/FF_shared/runs/tase2_chiral/broadening",
+ "files": {
+  "draws/eta_10/maxmetric_sigma_0.npz": {
+   "bytes": 11697788,
+   "sha256": "72b43acbee25da91277249c267d0dad73c0e8a8035d295721eb38ed2aaef2f67"
+  },
+  "draws/eta_15/maxmetric_sigma_0.npz": {
+   "bytes": 11705696,
+   "sha256": "be7223b935aaa10d34d459218e077e3135b9bd59ad34ac93f855b267dc225168"
+  },
+  "draws/eta_1p5/maxmetric_sigma_0.npz": {
+   "bytes": 11758998,
+   "sha256": "0b5cf131162d087aa02327d94b1b452ef5c5194fa89b7a058707f4be9e45c469"
+  },
+  "draws/eta_2/maxmetric_sigma_0.npz": {
+   "bytes": 11759222,
+   "sha256": "476e3eb43ea866c287961e3f6b8a672bc31dbc87a7d6a55d66551a09299b4327"
+  },
+  "draws/eta_20/maxmetric_sigma_0.npz": {
+   "bytes": 11711262,
+   "sha256": "908a1ec2dc4cada381728e52e58c313bfd4874231cec32279fd43cdfcf3c7aae"
+  },
+  "draws/eta_3/maxmetric_sigma_0.npz": {
+   "bytes": 11751209,
+   "sha256": "a6b61835f53a916bfcf50a04315ba029347d4f596dd0da9f7ae784bc05133c53"
+  },
+  "draws/eta_4/maxmetric_sigma_0.npz": {
+   "bytes": 11729164,
+   "sha256": "e34924be1b565912b15d76c3d74ffbedc34f101ee421f8ace893a78d7f69cb14"
+  },
+  "draws/eta_6/maxmetric_sigma_0.npz": {
+   "bytes": 11697878,
+   "sha256": "b9fac6de998281943435a2661e9c9e1b050bafa7b1f62f639b9e4ff16802e24d"
+  },
+  "draws/eta_8/maxmetric_sigma_0.npz": {
+   "bytes": 11693658,
+   "sha256": "d93ccf2beadd307b8fac9495ff7ac5f1732c89c256243b512b6e6f53af87d7f5"
+  },
+  "inputs/test_eta_1.npz": {
+   "bytes": 6134228,
+   "sha256": "c1eed9a136f0a31a65b681a844d8b3a11470578f93122f13c283919e30950fb4"
+  },
+  "inputs/test_eta_10.npz": {
+   "bytes": 5170094,
+   "sha256": "2ae3c92adf7919acb9b988fa4dc24471248e633024986a41768d1e30491e1d29"
+  },
+  "inputs/test_eta_15.npz": {
+   "bytes": 5025963,
+   "sha256": "57c762e367c539c0db802ee617718d43391a0680514e0671715f4c7826e0a370"
+  },
+  "inputs/test_eta_1p5.npz": {
+   "bytes": 6040089,
+   "sha256": "704febdc1c210034c03575c2ff215ccfd930c16d504d66deaac5011eb567f214"
+  },
+  "inputs/test_eta_2.npz": {
+   "bytes": 5944110,
+   "sha256": "ee711dab40a449f879761883316d30e22f8a89805c85cc23a3df712a0f382a66"
+  },
+  "inputs/test_eta_20.npz": {
+   "bytes": 4957459,
+   "sha256": "88a1f7e34a1e2f062f0b3c1655a4ab90f7e09d780615dbf401e4038dd005aea5"
+  },
+  "inputs/test_eta_3.npz": {
+   "bytes": 5792854,
+   "sha256": "f0fef71df717a10a7de993d0ad6ff1ad8f39500ff57f9ef0d756f3bdd80ea33e"
+  },
+  "inputs/test_eta_4.npz": {
+   "bytes": 5636632,
+   "sha256": "d8c201ecb77fc74ea71a1192b72568d41c9ce74cc369dfb5ea50dd49413f73ab"
+  },
+  "inputs/test_eta_6.npz": {
+   "bytes": 5391640,
+   "sha256": "e72158be4b4bbc997426108403c83a1548e2b868a1acc3f06995a3de7e20a29a"
+  },
+  "inputs/test_eta_8.npz": {
+   "bytes": 5252925,
+   "sha256": "93999a4a34713c8dd6d46ba82f21e6f7eb121413efc15811e5c384689d50681d"
+  }
+ }
+}

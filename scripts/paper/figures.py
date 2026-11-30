@@ -12,7 +12,7 @@ import sys
 
 import numpy as np
 
-from common import FIGURES, OUTPUT, REPO, RUNS, draws, split
+from common import DEGENERATE, FIGURES, OUTPUT, REPO, RUNS, draws, nearer_maxmetric, partner, split
 from paper_figures import nbse2_mask, short
 from style import (APS_SC, APS_W, AXIS_LW, FERMI_PERCENTILES, FS_LEGEND, FS_PANEL, GUIDE_LW, NEUTRAL_COLOR,
                    QPI_PERCENTILES, SERIES_COLORS, panel_label, save_figure, set_style, show_image, show_split)
@@ -20,7 +20,7 @@ from style import (APS_SC, APS_W, AXIS_LW, FERMI_PERCENTILES, FS_LEGEND, FS_PANE
 from fermidiffusion.nbse2 import dataset as nbse2_dataset, model as nbse2_model
 from fermidiffusion.nbse2.experiment import masks
 from fermidiffusion.tase2 import dataset as tase2_dataset, lattice, model
-from fermidiffusion import square_lattice as sq
+from fermidiffusion import square_mirrored as sm
 
 sys.path.insert(0, str(REPO / "dft" / "analysis"))
 from ekq_to_tR import reciprocal_vectors  # noqa: E402
@@ -28,7 +28,8 @@ from parse_bands import fermi_energy, read_eigenvalues  # noqa: E402
 
 plt = set_style()
 BLUE, ORANGE, GREEN, GRAY = *SERIES_COLORS, NEUTRAL_COLOR
-SYSTEMS = (("square", "Square lattice"), ("nbse2", r"1H-NbSe$_2$"), ("tase2_chiral", r"1T-TaSe$_2$"))
+SQUARE = "square_mirrored"      # the square-lattice family of the paper: mirror pairs (t', t'') and (-t', -t'')
+SYSTEMS = ((SQUARE, "Square lattice"), ("nbse2", r"1H-NbSe$_2$"), ("tase2_chiral", r"1T-TaSe$_2$"))
 BAND = masks()[1]
 
 
@@ -74,7 +75,7 @@ def band_panel(ax, x, reference, ensemble, ticks, title, ylabel, labels=(r"$\Gam
 def models_figure():
     """(a) chiral TaSe2 band: DFT, model and ensemble spread; (b) NbSe2 band without CDW and its
     spread; (c) square-lattice band at the center of the sampled (t', t'') box and the spread of the
-    180 Hamiltonians; (d) square-lattice Hamiltonians by split."""
+    720 Hamiltonians; (d) square-lattice Hamiltonians by split."""
     fig, axes = plt.subplots(1, 4, figsize=(APS_W, 1.9), gridspec_kw=dict(wspace=0.5))
 
     # TaSe2 on the k-path of the DFT band calculation (fractional coordinates are shared)
@@ -123,20 +124,22 @@ def models_figure():
         return -(2 * t1 * (np.cos(kx) + np.cos(ky)) + 4 * t2 * np.cos(kx) * np.cos(ky)
                  + 2 * t3 * (np.cos(2 * kx) + np.cos(2 * ky)))
 
-    hoppings = np.unique(np.concatenate([split("square", name)["hoppings"]
+    hoppings = np.unique(np.concatenate([split(SQUARE, name)["hoppings"]
                                          for name in ("train", "validation", "test")]), axis=0)
-    assert len(hoppings) == sq.N_HAMILTONIANS and np.allclose(hoppings[:, 0], 1.0)
-    center = (1.0, np.mean(sq.T2_RANGE), np.mean(sq.T3_RANGE))
+    assert len(hoppings) == 2 * sm.N_PAIRS and np.allclose(hoppings[:, 0], 1.0)
+    center = (1.0, np.mean(sm.T2_RANGE), np.mean(sm.T3_RANGE))
     band_panel(axes[2], x, square_band(*center), np.array([square_band(*h) for h in hoppings]), ticks,
                "c) Square lattice", "$E/t$", labels=(r"$\Gamma$", "X", "M", r"$\Gamma$"))
 
     ax = axes[3]
     for name, color, marker in (("train", BLUE, "o"), ("validation", ORANGE, "s"), ("test", GREEN, "^")):
-        h = split("square", name)["hoppings"]
+        h = split(SQUARE, name)["hoppings"]
         points = np.unique(h[:, 1:], axis=0)
-        ax.scatter(points[:, 0], points[:, 1], s=8, color=color, marker=marker, lw=0, label=name)
+        ax.scatter(points[:, 0], points[:, 1], s=4, color=color, marker=marker, lw=0, label=name)
     ax.set_xlabel("$t'$")
-    ax.set_ylabel("$t''$")
+    ax.set_ylabel("$t''$", labelpad=-2)
+    ax.set_xticks((-0.5, 0.0, 0.5))
+    ax.set_yticks((-0.5, 0.0, 0.5), ("−0.5", "0", "0.5"))
     ax.set_title("d) Square-lattice splits", loc="left", fontweight="bold")
     ax.legend(frameon=False, loc="upper left", bbox_to_anchor=(-0.02, -0.25), ncol=3, fontsize=FS_LEGEND - 1,
               handletextpad=0.1, columnspacing=0.6, borderaxespad=0)
@@ -167,7 +170,10 @@ def examples_figure():
     outer = fig.add_gridspec(1, 3, wspace=0.12, left=0.05, right=0.995, bottom=0.02, top=0.84)
     for col, ((system, title), letter) in enumerate(zip(SYSTEMS, "abc")):
         archive = draws(system)
-        values = archive["maxmetric"]
+        values = nearer_maxmetric(system, archive)
+        if system in DEGENERATE:        # the target shown is the valid answer the draw gave
+            mirror = archive["partner_maxmetric"] > archive["maxmetric"]
+            archive["targets"] = np.where(mirror[:, None, None], partner(archive["targets"]), archive["targets"])
         order = np.argsort(values)
         picks = [order[int(round(p / 100 * (len(values) - 1)))] for p in percentiles]
         grid = outer[col].subgridspec(3, 3, wspace=0.05, hspace=0.05)
@@ -201,12 +207,12 @@ def controls_figure(controls, roundtrip, reference):
     fig, (mm_ax, r_ax) = plt.subplots(1, 2, figsize=(APS_SC, 1.95))
     fig.subplots_adjust(left=0.135, right=0.985, bottom=0.33, top=0.88, wspace=0.5)
 
-    s = controls["square"]["stats"]
+    s = controls[SQUARE]["stats"]
     mm_ax.errorbar(guidance, [s[f"w{w}"]["mean"] for w in guidance], yerr=[s[f"w{w}"]["sem"] for w in guidance],
                    **matched)
     mm_ax.errorbar([3], [s["shuffled_own"]["mean"]], yerr=[s["shuffled_own"]["sem"]], **other)
     mm_ax.set_ylabel("MaxMetric")
-    mm_ax.set_ylim(0, 0.8)
+    mm_ax.set_ylim(0, 1.0)
 
     def quartiles(key):
         q = roundtrip["stats"][key]
@@ -269,6 +275,7 @@ if __name__ == "__main__":
     training_figure()
     examples_figure()
     controls_figure(*(json.loads(p.read_text()) for p in (
-        OUTPUT / "controls.json", OUTPUT / "controls_roundtrip.json", RUNS["square"] / "dcond64" / "roundtrip.json")))
+        OUTPUT / "controls.json", OUTPUT / f"controls_roundtrip_{SQUARE}.json",
+        RUNS[SQUARE] / "dcond64" / "roundtrip.json")))
     experiment_figure()
     print("figures in", FIGURES)

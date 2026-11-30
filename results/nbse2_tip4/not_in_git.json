@@ -1,0 +1,26 @@
+{
+ "note": "Files of the rejected nbse2_tip4 run left out of git. validation, test and test_fixed_z are byte-identical to those of results/nbse2_tip (same SHA256). train.npz holds the two extra maps per sample. All are on Triton under root.",
+ "root": "/scratch/work/lupig1/runs/nbse2_tip4",
+ "files": {
+  "dataset/train.npz": {
+   "bytes": 41988115,
+   "sha256": "1788e7aa192aa6ea4629bda96470e204dee2c99d641c526d52404dea54f5e140"
+  },
+  "dataset/validation.npz": {
+   "bytes": 5567445,
+   "sha256": "7faa4fdddc180f499b26c12b8a6fdbbe4bae71db1c5b32d0dcade59710a50a85"
+  },
+  "dataset/test.npz": {
+   "bytes": 5569059,
+   "sha256": "734e421111dfca27b48726305b1c515d729a1a53c7b887043655a56cc6f2a3da"
+  },
+  "dataset/test_fixed_z.npz": {
+   "bytes": 9628257,
+   "sha256": "1fcb886507d2b0e0ae61ea0b227d7f852e613fca9145628fa15ceb66cef69330"
+  },
+  "dcond64/experiment/c6sym/posterior.npz": {
+   "bytes": 45257369,
+   "sha256": "107d6fd45086898388067a05c79fd33286f6a41b9ee914bfdd4a0133bc712226"
+  }
+ }
+}

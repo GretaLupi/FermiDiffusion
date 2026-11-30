@@ -16,6 +16,16 @@ Stages (GPU stages need a CUDA device; scripts/submit_triton.py chains them on T
     posterior  --dim D --branch B --index M    draws for experimental input M (GPU)
     cluster    --dim D --branch B              merge the draws and cluster them (TaSe2, NbSe2; CPU)
     roundtrip  --dim D                         round-trip QPI correlation, test set and experiment (CPU)
+    degeneracy --dim D --index K               square_mirrored: shard K of the degeneracy draws (GPU)
+    baselines  --dim D                         square_mirrored: lookup and deterministic baselines (GPU)
+    analysis   --dim D                         square_mirrored: every metric of the comparison (CPU)
+    zbenchmark --dim D --index K               nbse2_tip: one draw per test sample at tip height K of
+                                               nbse2.tip.FIXED_HEIGHTS, sigma = 0 (GPU)
+
+square_mirrored (fermidiffusion.square_mirrored) is the square lattice with t' and t'' of both signs:
+benchmark --index runs 0..8 (eight sigmas, sigma = 0 in two halves). nbse2_tip (fermidiffusion.nbse2.tip) is
+NbSe2 with the QPI seen through a tip at a random height; its experimental inputs come from the measured grid, as for nbse2.
+nbse2_tip4 is nbse2_tip with two more training maps per sample (nbse2.tip.EXTRA_COPIES), same test sets.
 
 Every stage writes provenance/<stage>.json (status, Slurm job, host, package
 versions, timing) in the run directory, and is skipped if already completed.
@@ -72,8 +82,15 @@ class Run:
 def build_dataset(run: Run, args) -> None:
     if run.system == "square_lattice":
         from fermidiffusion.square_lattice import build_dataset as build
+    elif run.system == "square_mirrored":
+        from fermidiffusion.square_mirrored import build_dataset as build
     elif run.system == "nbse2":
         from fermidiffusion.nbse2.dataset import build_dataset as build
+    elif run.system in ("nbse2_tip", "nbse2_tip4"):
+        from functools import partial
+
+        from fermidiffusion.nbse2.tip import build_dataset
+        build = partial(build_dataset, extra=run.system == "nbse2_tip4")
     else:
         from fermidiffusion.tase2.dataset import build_dataset
 
@@ -104,8 +121,41 @@ def benchmark(run: Run, args) -> None:
     from fermidiffusion.benchmark import sample
     from fermidiffusion.model import load_config
 
+    if run.system == "square_mirrored":
+        from fermidiffusion.square_mirrored import sample_benchmark as sample
     sample(load_config(run.config(args.dim)), run.weights(args.dim), run.dataset("test"), args.index,
            run.model(args.dim) / "benchmark")
+
+
+def zbenchmark(run: Run, args) -> None:
+    from fermidiffusion.model import load_config
+    from fermidiffusion.nbse2.tip import FIXED_FILE, sample_fixed_height
+
+    weights, folder = run.weights(args.dim), run.model(args.dim) / "benchmark_z"
+    if args.weights:     # another run's model on the same inputs
+        weights, folder = args.weights, run.model(args.dim) / f"benchmark_z_{args.weights_name}"
+    sample_fixed_height(load_config(run.config(args.dim)), weights, run.root / "dataset" / FIXED_FILE, args.index,
+                        folder)
+
+
+def degeneracy(run: Run, args) -> None:
+    from fermidiffusion.model import load_config
+    from fermidiffusion.square_mirrored import sample_degeneracy
+
+    sample_degeneracy(load_config(run.config(args.dim)), run.weights(args.dim), run.dataset("test"), args.index,
+                      run.model(args.dim) / "degeneracy")
+
+
+def baselines(run: Run, args) -> None:
+    from fermidiffusion.square_mirrored import baselines as run_baselines
+
+    run_baselines(run.root, args.dim)
+
+
+def analysis(run: Run, args) -> None:
+    from fermidiffusion.square_mirrored import analysis as run_analysis
+
+    run_analysis(run.root, args.dim)
 
 
 def summarize(run: Run, args) -> None:
@@ -116,7 +166,7 @@ def summarize(run: Run, args) -> None:
 
 def inputs(run: Run, args) -> None:
     run.inputs.parent.mkdir(parents=True, exist_ok=True)
-    if run.system == "nbse2":
+    if run.system in ("nbse2", "nbse2_tip", "nbse2_tip4"):   # the measured inputs do not depend on the training set
         from fermidiffusion.grids import Grid
         from fermidiffusion.nbse2.experiment import prepare_inputs
         prepare_inputs(run.inputs, Grid.load(args.grid or "nbse2"))
@@ -154,8 +204,14 @@ def roundtrip(run: Run, args) -> None:
     if run.system == "square_lattice":
         from fermidiffusion.square_roundtrip import run as run_roundtrip
         run_roundtrip(run.root, args.dim)
+    elif run.system == "square_mirrored":
+        from fermidiffusion.square_mirrored import roundtrip as run_roundtrip
+        run_roundtrip(run.root, args.dim)
     elif run.system == "nbse2":
         from fermidiffusion.nbse2.roundtrip import run as run_roundtrip
+        run_roundtrip(run.root, args.dim)
+    elif run.system in ("nbse2_tip", "nbse2_tip4"):
+        from fermidiffusion.nbse2.tip import roundtrip as run_roundtrip
         run_roundtrip(run.root, args.dim)
     elif run.system in TASE2_MODELS:
         from fermidiffusion.tase2.roundtrip import run as run_roundtrip
@@ -166,16 +222,20 @@ def roundtrip(run: Run, args) -> None:
 
 STAGES = {"dataset": build_dataset, "train": train, "benchmark": benchmark, "summarize": summarize,
           "inputs": inputs, "vae": vae, "posterior": posterior, "cluster": cluster,
-          "roundtrip": roundtrip}
+          "roundtrip": roundtrip, "degeneracy": degeneracy, "baselines": baselines, "analysis": analysis,
+          "zbenchmark": zbenchmark}
 
 
 def stage_name(args) -> str:
     name = args.stage
-    if args.stage in ("train", "benchmark", "summarize", "posterior", "cluster", "roundtrip"):
+    if args.stage in ("train", "benchmark", "summarize", "posterior", "cluster", "roundtrip", "degeneracy",
+                      "baselines", "analysis", "zbenchmark"):
         name += f"_dcond{args.dim}"
     if args.stage in ("posterior", "cluster"):
         name += f"_{args.branch}"
-    if args.stage in ("benchmark", "posterior"):
+    if args.stage == "zbenchmark" and args.weights:
+        name += f"_{args.weights_name}"
+    if args.stage in ("benchmark", "posterior", "degeneracy", "zbenchmark"):
         name += f"_{args.index:02d}"
     return name
 
@@ -193,7 +253,9 @@ def versions() -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("stage", choices=sorted(STAGES))
-    parser.add_argument("--system", choices=("square_lattice", "tase2", "tase2_chiral", "nbse2"), required=True)
+    parser.add_argument("--system", choices=("square_lattice", "square_mirrored", "tase2", "tase2_chiral", "nbse2",
+                                             "nbse2_tip", "nbse2_tip4"),
+                        required=True)
     parser.add_argument("--run-dir", type=Path, required=True)
     parser.add_argument("--dim", type=int, choices=(64, 256), default=64)
     parser.add_argument("--branch", choices=("raw", "c6sym"), default="c6sym")
@@ -201,6 +263,8 @@ def main() -> None:
     parser.add_argument("--grid", help="inputs stage: the measured grid in grids.GRIDS "
                                        "(default: nbse2 for NbSe2, 1ttase2_monolayer for TaSe2)")
     parser.add_argument("--stride", type=int, default=1, help="inputs stage, 1T grids: every k-th bias window")
+    parser.add_argument("--weights", type=Path, help="zbenchmark: weights of another run (stage name gets --weights-name)")
+    parser.add_argument("--weights-name", default="other")
     args = parser.parse_args()
     run = Run(args.system, args.run_dir.resolve())
     record_path = run.root / "provenance" / f"{stage_name(args)}.json"

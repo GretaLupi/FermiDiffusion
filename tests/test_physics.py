@@ -12,30 +12,30 @@ from fermidiffusion.tase2 import dataset as tase2_dataset
 from fermidiffusion.tase2 import lattice, model, tmatrix
 
 ROOT = Path(__file__).resolve().parents[1]
-SQUARE = ROOT / "results" / "square_lattice" / "dataset"
+SQUARE = ROOT / "results" / "square_mirrored" / "dataset"
 TASE2 = ROOT / "results" / "tase2_chiral" / "dataset"
-NBSE2 = ROOT / "results" / "nbse2" / "dataset"
+NBSE2 = ROOT / "results" / "nbse2_tip" / "dataset"
 
 
-def stored_square_rows(hamiltonian_id: int) -> dict:
-    for split in ("train", "validation", "test"):
-        data = load_split(SQUARE / f"{split}.npz")
-        rows = np.flatnonzero(data["hamiltonian_id"] == hamiltonian_id)
-        if len(rows):
-            return {key: value[rows] for key, value in data.items() if np.ndim(value)}
-    raise KeyError(hamiltonian_id)
-
-
-def test_square_lattice_regenerates():
-    """Hamiltonian 0: its four samples, from the seeds alone. FFT round-off
+def test_square_mirrored_regenerates():
+    """The first test pair, both mirrors at all five energies, from the seeds alone. FFT round-off
     differs between machines at the 1e-16 level."""
-    systems = sq.sample_hamiltonians()
-    new = sq.simulate({key: value[:sq.N_ENERGIES] for key, value in systems.items()}, progress=False)
-    stored = stored_square_rows(0)
-    for key in ("energy", "hoppings", "eta_ldos", "eta_fermi", "bandwidth", "fermi", "nimp", "sample_seed"):
-        assert np.array_equal(new[key], stored[key]), key
-    for key in ("qpi", "ldos"):
-        np.testing.assert_allclose(new[key], stored[key], rtol=0, atol=1e-14)
+    from fermidiffusion import square_mirrored as sm
+
+    plan = sm.sample_pairs()
+    stored = load_split(SQUARE / "test.npz")
+    rows = np.flatnonzero(plan["pair_id"] == stored["pair_id"][0])
+    assert len(rows) == 2 * (sm.N_ENERGIES + 1)
+    for i in rows:              # sample_seed is the row of the plan, which seeds its impurities
+        j = int(np.flatnonzero(stored["sample_seed"] == i)[0])
+        qpi, fermi, ldos, eta, eta_fermi, width = sm._simulate_row(
+            (int(i), float(plan["energy"][i]), list(plan["hoppings"][i]), float(plan["eta_fermi_fraction"][i])))
+        for key in ("hamiltonian_id", "pair_id", "member", "energy_index", "hoppings", "energy", "is_zero"):
+            assert np.array_equal(plan[key][i], stored[key][j]), key
+        assert np.array_equal(fermi, stored["fermi"][j])
+        assert (eta, eta_fermi, width) == (stored["eta_ldos"][j], stored["eta_fermi"][j], stored["bandwidth"][j])
+        np.testing.assert_allclose(qpi, stored["qpi"][j], rtol=0, atol=1e-14)
+        np.testing.assert_allclose(ldos, stored["ldos"][j], rtol=0, atol=1e-14)
 
 
 def test_tase2_regenerates():
@@ -46,15 +46,16 @@ def test_tase2_regenerates():
         assert np.array_equal(value, stored[key][:len(value)]), key
 
 
-def test_nbse2_regenerates():
-    """First test Hamiltonian: all eight samples (under a minute). FFT round-off
-    differs between machines at the 1e-16 level."""
-    from fermidiffusion.nbse2 import dataset as nbse2_dataset
+def test_nbse2_tip_regenerates():
+    """First test Hamiltonian: all its maps seen through the tip, two per energy at their own heights
+    (about a minute and a half).
+    FFT round-off differs between machines at the 1e-16 level."""
+    from fermidiffusion.nbse2 import tip
 
-    new = nbse2_dataset.generate("test", models=range(1), progress=False)
+    new = tip.generate("test", models=range(1))
     stored = load_split(NBSE2 / "test.npz")
     for key, value in new.items():
-        if key in ("qpi", "qpi_full", "ldos", "delta_ldos"):
+        if key in ("qpi", "qpi_full"):
             np.testing.assert_allclose(value, stored[key][:len(value)], rtol=1e-12, atol=1e-14, err_msg=key)
         else:
             assert np.array_equal(value, stored[key][:len(value)]), key

@@ -1,0 +1,16 @@
+{
+ "gate_as_defined": {
+  "nbse2": 0.3184751092593305,
+  "nbse2_tip": 0.5569746591986601
+ },
+ "gate_radial_profile_removed": {
+  "nbse2": 0.31296338355212183,
+  "nbse2_tip": 0.2510580988368982
+ },
+ "energy_from_other_copy": {
+  "same_energy": 0.7229166666666667,
+  "within_one_step": 0.9208333333333333,
+  "chance": 0.125,
+  "maps": 480
+ }
+}

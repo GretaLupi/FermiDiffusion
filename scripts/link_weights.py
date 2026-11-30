@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Link the published checkpoints into a run directory.
 
-    python scripts/link_weights.py results/square_lattice --source DIR [--verify]
+    python scripts/link_weights.py results/square_mirrored --source DIR [--verify]
 
 Reads <run>/weights.json and creates <run>/dcond64/weights/{noise_model,encoder}.pth
 as symbolic links to the checkpoints it lists. With --source, the files are looked

@@ -22,3 +22,15 @@ data/**/*.dat
 
 # Posterior above GitHub's 100 MB limit, recorded in results/tase2_chiral/posteriors.json
 results/tase2_chiral/dcond64/experiment/c6sym/posterior.npz
+# mirrored square-lattice run: on Zenodo (square_mirrored_files_not_in_git.tar), recorded in results/square_mirrored/ff_shared_only.json
+# (train split over GitHub's 100 MB limit, sigma = 0 sampling halves, baseline checkpoints)
+results/square_mirrored/dataset/train.npz
+results/square_mirrored/dcond64/benchmark/maxmetric_sigma_0_part*.npz
+results/square_mirrored/dcond64/baselines/*.pt
+# rejected nbse2_tip4 run: datasets and posterior only on Triton, recorded in results/nbse2_tip4/not_in_git.json
+results/nbse2_tip4/dataset/*.npz
+results/nbse2_tip4/dcond64/experiment/c6sym/posterior.npz
+# TaSe2 energy-resolution test: inputs and draws kept outside git, recorded in
+# results/tase2_chiral/broadening/ff_shared_only.json (on Zenodo: tase2_chiral_broadening_files_not_in_git.tar)
+results/tase2_chiral/broadening/inputs/
+results/tase2_chiral/broadening/draws/

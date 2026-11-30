@@ -1,0 +1,76 @@
+{
+ "stage": "broadening sample (scripts/tase2_eta/submit_broadening.py)",
+ "status": "completed",
+ "note": "Written from sacct after the run: the sample stage does not write its own record. The code on Triton was a copy of this branch's working tree at the commit that adds these files; the inputs were made locally with the same code.",
+ "slurm_job_id": "21880054",
+ "partition": "gpu-v100-32g",
+ "tasks": {
+  "1": {
+   "eta_meV": 1.5,
+   "start": "2026-11-26T16:30:15",
+   "end": "2026-11-26T17:50:40",
+   "node": "gpu2"
+  },
+  "2": {
+   "eta_meV": 2.0,
+   "start": "2026-11-26T16:31:47",
+   "end": "2026-11-26T17:52:12",
+   "node": "gpu10"
+  },
+  "3": {
+   "eta_meV": 3.0,
+   "start": "2026-11-26T16:31:47",
+   "end": "2026-11-26T17:46:03",
+   "node": "dgx5"
+  },
+  "4": {
+   "eta_meV": 4.0,
+   "start": "2026-11-26T16:31:47",
+   "end": "2026-11-26T17:53:10",
+   "node": "gpu10"
+  },
+  "5": {
+   "eta_meV": 6.0,
+   "start": "2026-11-26T16:33:49",
+   "end": "2026-11-26T17:49:10",
+   "node": "dgx10"
+  },
+  "6": {
+   "eta_meV": 8.0,
+   "start": "2026-11-26T16:35:51",
+   "end": "2026-11-26T17:51:52",
+   "node": "dgx16"
+  },
+  "7": {
+   "eta_meV": 10.0,
+   "start": "2026-11-26T16:35:51",
+   "end": "2026-11-26T17:50:38",
+   "node": "dgx16"
+  },
+  "8": {
+   "eta_meV": 15.0,
+   "start": "2026-11-26T16:36:21",
+   "end": "2026-11-26T17:56:29",
+   "node": "gpu4"
+  },
+  "9": {
+   "eta_meV": 20.0,
+   "start": "2026-11-26T16:36:21",
+   "end": "2026-11-26T17:56:17",
+   "node": "gpu9"
+  }
+ },
+ "weights": {
+  "noise_model": {
+   "path": "/scratch/work/moustaa1/FF_shared/weights/tase2_chiral/dcond64/Noise_model_tase2_chiral_dcond64_best.pth",
+   "sha256": "f7a68940f8472339b75523c56007398cb0bf36434b081fa58333dd58c2952786"
+  },
+  "encoder": {
+   "path": "/scratch/work/moustaa1/FF_shared/weights/tase2_chiral/dcond64/Encoder_tase2_chiral_dcond64_best.pth",
+   "sha256": "3c27347e316e809758c64faa8e9b70d450dd9bc4bf2587a9ddef34feb9d46e59"
+  }
+ },
+ "config": "configs/dcond64.json",
+ "draws_per_eta": 300,
+ "sigma": 0.0
+}
