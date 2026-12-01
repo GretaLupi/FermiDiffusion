@@ -7,7 +7,7 @@ fig4_nbse2_tip        Fig. 4 (paper_figures.benchmark_figure), with the range of
 fig6_experiment_tip   Fig. 6 over the whole bias range (50, 140, 230 and 320 mV shown, no working window), the cut of
                       all 200 draws of every map and the random cuts of the nbse2_tip dataset (compare.py figures)
 figA_*_tip            the appendix figures that show NbSe2 results (scripts/paper/figures.py: training, examples,
-                      all measured inputs) with nbse2_tip in place of nbse2, next to the paper's square lattice and
+                      measured inputs) with nbse2_tip in place of nbse2, next to the paper's square lattice and
                       chiral 1T-TaSe2
 
 Needs compare.py prepare and records for nbse2_tip (round-trip examples, cut_energy.json, all_draw_cuts.json).

@@ -242,20 +242,22 @@ def controls_figure(controls, roundtrip, reference):
     plt.close(fig)
 
 
-def experiment_figure():
-    """Every measured input split with the QPI re-simulated from its median-r draw."""
-    columns = 9
+def experiment_figure(columns=7, rows=2):
+    """Measured inputs split with the QPI re-simulated from their median-r draw: for each material
+    a full grid of ``columns`` x ``rows`` biases, spread evenly over its range (ends included)."""
     blocks = []
     for system, title in SYSTEMS[1:]:
         with np.load(RUNS[system] / "dcond64" / "experiment" / "c6sym" / "roundtrip_examples.npz") as data:
             ex = {k: data[k] for k in ("bias_mV", "r", "measured_qpi", "simulated_qpi")}
-        blocks.append((system, title, ex, -(-len(ex["bias_mV"]) // columns)))
-    fig = plt.figure(figsize=(APS_W, 0.8 * sum(rows for *_, rows in blocks) + 0.5))
-    outer = fig.add_gridspec(len(blocks), 1, height_ratios=[rows for *_, rows in blocks], hspace=0.16,
-                             left=0.01, right=0.99, bottom=0.01, top=0.95)
-    for b, ((system, title, ex, rows), letter) in enumerate(zip(blocks, "ab")):
+        order = np.argsort(ex["bias_mV"])
+        shown = order[np.unique(np.rint(np.linspace(0, len(order) - 1, min(columns * rows, len(order)))).astype(int))]
+        print(title, "biases shown (mV):", " ".join(f"{b:.0f}" for b in ex["bias_mV"][shown]))
+        blocks.append((system, title, ex, shown))
+    fig = plt.figure(figsize=(APS_W, 7.2 / columns * rows * len(blocks) + 0.5))
+    outer = fig.add_gridspec(len(blocks), 1, hspace=0.16, left=0.01, right=0.99, bottom=0.01, top=0.95)
+    for b, ((system, title, ex, shown), letter) in enumerate(zip(blocks, "ab")):
         grid = outer[b].subgridspec(rows, columns, wspace=0.05, hspace=0.3)
-        for n, m in enumerate(np.argsort(ex["bias_mV"])):
+        for n, m in enumerate(shown):
             ax = fig.add_subplot(grid[divmod(n, columns)])
             mask = BAND if system == "nbse2" else None
             show_split(ax, ex["measured_qpi"][m], ex["simulated_qpi"][m], mask=mask, seam=(0.22, 1.0))
