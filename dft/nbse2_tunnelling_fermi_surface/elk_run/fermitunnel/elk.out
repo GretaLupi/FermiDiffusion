@@ -1,0 +1,35 @@
+
+┌─────────────────────────────────┐
+│ Elk code version 11.0.2 started │
+└─────────────────────────────────┘
+
+Number of MPI processes : 1
+Number of OpenMP threads per MPI process : 1
+Total number of threads (MPI x OpenMP) : 1
+Maximum OpenMP nesting level : 4
+Number of OpenMP threads at first nesting level : 1
+Number of MKL threads : 1
+
+RAM disk enabled
+
+┌──────────────────┐
+│ Current task : 1 │
+└──────────────────┘
+Info(checkmt): changed muffin-tin radius of species 1 (Nb) from   2.6000 to   2.5312
+Info(checkmt): changed muffin-tin radius of species 2 (Se) from   2.4000 to   2.3365
+
+┌─────────────────────┐
+│ Current task : 9007 │
+└─────────────────────┘
+
+Info(elkpy_fermitunnel):
+ tip- and exit-plane Gram matrices written to ELKPY_FERMITUNNEL.OUT
+ k-grid :     54    54     1 (2916 points, generated here and diagonalised fresh)
+ plane axis 3, tip at   0.7877777778    , exit at   0.2122222222    
+ energy window relative to efermi :  -0.2400000000E-01  0.2400000000E-01
+ tip polarisation    0.000000000     along    0.000000000       0.000000000       1.000000000    
+ substrate polarisation    0.000000000     along    0.000000000       0.000000000       1.000000000    
+
+┌──────────────────┐
+│ Elk code stopped │
+└──────────────────┘

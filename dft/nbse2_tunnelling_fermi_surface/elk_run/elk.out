@@ -1,0 +1,23 @@
+
+┌─────────────────────────────────┐
+│ Elk code version 11.0.2 started │
+└─────────────────────────────────┘
+
+Number of MPI processes : 1
+Number of OpenMP threads per MPI process : 1
+Total number of threads (MPI x OpenMP) : 1
+Maximum OpenMP nesting level : 4
+Number of OpenMP threads at first nesting level : 1
+Number of MKL threads : 1
+
+RAM disk enabled
+
+┌──────────────────┐
+│ Current task : 0 │
+└──────────────────┘
+Info(checkmt): changed muffin-tin radius of species 1 (Nb) from   2.6000 to   2.5312
+Info(checkmt): changed muffin-tin radius of species 2 (Se) from   2.4000 to   2.3365
+
+┌──────────────────┐
+│ Elk code stopped │
+└──────────────────┘

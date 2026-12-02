@@ -1,0 +1,280 @@
+
+┌─────────────────────────┐
+│ Elk code version 11.0.2 │
+└─────────────────────────┘
+
+Date (YYYY-MM-DD) : 2026-09-11
+Time (hh:mm:ss)   : 07:39:27
+
+All units are atomic (Hartree, Bohr, etc.)
+
+┌──────────────────────────────────────────┐
+│ Ground-state run resuming from STATE.OUT │
+└──────────────────────────────────────────┘
+
+Lattice vectors :
+   6.504437321       0.000000000       0.000000000    
+  -3.252218661       5.633007957       0.000000000    
+   0.000000000       0.000000000       34.01507024    
+
+Reciprocal lattice vectors :
+  0.9659844499      0.5577113822      -0.000000000    
+   0.000000000       1.115422764       0.000000000    
+   0.000000000      -0.000000000      0.1847176931    
+
+Unit cell volume      :    1246.296771    
+Brillouin zone volume :   0.1990298131    
+
+Muffin-tin inner radius fraction :   0.1000000000E-01
+
+Nuclei treated as point charges
+
+Species : 1 (Nb)
+ parameters loaded from : Nb.in
+ name : niobium
+ nuclear charge    :   -41.00000000    
+ electronic charge :    41.00000000    
+ atomic mass :    169357.9704    
+ muffin-tin radius :    2.531165299    
+ number of radial points in muffin-tin :    597
+ number on inner part of muffin-tin    :    421
+ approximate nuclear radius :   0.8268951942E-04
+ number of mesh points to nuclear radius :    210
+ atomic positions (lattice), magnetic fields (Cartesian) :
+  1 :   0.00000000  0.00000000  0.50000000    0.00000000  0.00000000  0.00000000
+
+Species : 2 (Se)
+ parameters loaded from : Se.in
+ name : selenium
+ nuclear charge    :   -34.00000000    
+ electronic charge :    34.00000000    
+ atomic mass :    143935.2749    
+ muffin-tin radius :    2.336460276    
+ number of radial points in muffin-tin :    497
+ number on inner part of muffin-tin    :    349
+ approximate nuclear radius :   0.7785908700E-04
+ number of mesh points to nuclear radius :    172
+ atomic positions (lattice), magnetic fields (Cartesian) :
+  1 :   0.33330000  0.66670000  0.59335333    0.00000000  0.00000000  0.00000000
+  2 :   0.33330000  0.66670000  0.40664667    0.00000000  0.00000000  0.00000000
+
+Total number of atoms per unit cell :    3
+Total muffin-tin volume :    174.7829486    
+ ratio of muffin-tin to unit cell volume :   0.1402418369    
+
+Spin treatment :
+ spin-unpolarised
+
+Number of Bravais lattice symmetries :   24
+Number of crystal symmetries         :    4
+Crystal has no inversion symmetry
+Complex Hermitian eigensolver will be used
+
+k-point grid :     12    12     1
+k-point offset :    0.000000000       0.000000000       0.000000000    
+k-point set is reduced with full crystal symmetry group
+Total number of k-points :       78
+
+Muffin-tin radius times maximum |G+k| :    7.000000000    
+ using average radius
+Maximum |G+k| for APW functions       :    2.915012457    
+Maximum (1/2)|G+k|²                   :    4.248648813    
+Maximum |G| for potential and density :    12.00000000    
+Constant for pseudocharge density :    8
+Radial integration step length :    4
+
+G-vector grid sizes :     25    25   135
+Number of G-vectors :    36465
+
+Maximum angular momentum used for
+ APW functions            :    8
+ outer part of muffin-tin :    6
+ inner part of muffin-tin :    1
+
+Total nuclear charge    :   -109.0000000    
+Total core charge       :    64.00000000    
+Total valence charge    :    45.00000000    
+Total excess charge     :    0.000000000    
+Total electronic charge :    109.0000000    
+
+Effective Wigner radius, rₛ :    1.397554611    
+
+Number of empty states         :     12
+Total number of valence states :     35
+Total number of core states    :     64
+
+Total number of local-orbitals :     48
+
+Exchange-correlation functional :     20     0     0
+ Perdew-Burke-Ernzerhof, Phys. Rev. Lett. 77, 3865 (1996)
+ gradient requirement :    1
+ generalised gradient approximation (GGA)
+
+Smearing type :    3
+ Fermi-Dirac
+Smearing width :   0.1000000000E-02
+Effective electronic temperature (K) :    315.7750248    
+
+Mixing type :    3
+ Broyden mixing, J. Phys. A: Math. Gen. 17, L317 (1984)
+
+Potential read in from STATE.OUT
+
+┌──────────────────────────────┐
+│ Self-consistent loop started │
+└──────────────────────────────┘
+
+┌─────────────────┐
+│ Loop number : 1 │
+└─────────────────┘
+
+Energies :
+ Fermi                       :    -0.54633645684741E-01
+ sum of occupied eigenvalues :     -5112.8916114546    
+ electron kinetic            :      8930.6583013455    
+ core electron kinetic       :      8432.4990983010    
+ Coulomb                     :     -17316.502367364    
+ Coulomb potential           :     -13659.185008781    
+ nuclear-nuclear             :      2111.2298702571    
+ electron-nuclear            :     -25196.279466461    
+ Hartree                     :      5768.5472288401    
+ Madelung                    :     -10486.909862973    
+ xc potential                :     -384.36490401904    
+ exchange                    :     -289.70997721233    
+ correlation                 :     -5.4735619661074    
+ electron entropic           :    -0.22415503666946E-03
+ total energy                :     -8681.0278293520    
+
+Density of states at Fermi energy :    64.39291703    
+ (states/Hartree/unit cell)
+
+Estimated indirect band gap :   0.2961715379E-02
+ from k-point 56 to k-point 14
+Estimated direct band gap   :   0.2935574885E-01
+ at k-point 14
+
+Charges :
+ core                        :    64.00000000    
+ valence                     :    45.00000000    
+ interstitial                :    5.253245208    
+ muffin-tins (core leakage)
+  species : 1 (Nb)
+   atom 1                    :    39.00603053     (  0.1553138777E-05)
+  species : 2 (Se)
+   atom 1                    :    32.37036213     (  0.8862117324E-04)
+   atom 2                    :    32.37036213     (  0.8862117324E-04)
+ total in muffin-tins        :    103.7467548    
+ total calculated charge     :    108.9822581    
+ total charge                :    109.0000000    
+ error                       :   0.1774192654E-01
+
+Time (CPU seconds) :        24.13
+
+┌─────────────────┐
+│ Loop number : 2 │
+└─────────────────┘
+
+Energies :
+ Fermi                       :    -0.54633645902847E-01
+ sum of occupied eigenvalues :     -5112.8916114702    
+ electron kinetic            :      8930.6583013112    
+ core electron kinetic       :      8432.4990983194    
+ Coulomb                     :     -17316.502367927    
+ Coulomb potential           :     -13659.185008763    
+ nuclear-nuclear             :      2111.2298702571    
+ electron-nuclear            :     -25196.279467605    
+ Hartree                     :      5768.5472294209    
+ Madelung                    :     -10486.909863545    
+ xc potential                :     -384.36490401865    
+ exchange                    :     -289.70997721202    
+ correlation                 :     -5.4735619661500    
+ electron entropic           :    -0.22415503649092E-03
+ total energy                :     -8681.0278299485    
+
+Density of states at Fermi energy :    64.39291696    
+ (states/Hartree/unit cell)
+
+Estimated indirect band gap :   0.2961715389E-02
+ from k-point 56 to k-point 14
+Estimated direct band gap   :   0.2935574874E-01
+ at k-point 14
+
+Charges :
+ core                        :    64.00000000    
+ valence                     :    45.00000000    
+ interstitial                :    5.253245208    
+ muffin-tins (core leakage)
+  species : 1 (Nb)
+   atom 1                    :    39.00603053     (  0.1553523649E-05)
+  species : 2 (Se)
+   atom 1                    :    32.37036213     (  0.8862108406E-04)
+   atom 2                    :    32.37036213     (  0.8862108406E-04)
+ total in muffin-tins        :    103.7467548    
+ total calculated charge     :    108.9822581    
+ total charge                :    109.0000000    
+ error                       :   0.1774192675E-01
+
+RMS change in Kohn-Sham potential (target) :   0.2061892556E-07 (  0.1000000000E-05)
+Absolute change in total energy (target)   :   0.5965121090E-06 (  0.1000000000E-03)
+
+Convergence targets achieved
+
+Time (CPU seconds) :        42.59
+
+┌─────────────────┐
+│ Loop number : 3 │
+└─────────────────┘
+
+Energies :
+ Fermi                       :    -0.54633645898852E-01
+ sum of occupied eigenvalues :     -5112.8916114734    
+ electron kinetic            :      8930.6583010273    
+ core electron kinetic       :      8432.4990980346    
+ Coulomb                     :     -17316.502367788    
+ Coulomb potential           :     -13659.185008485    
+ nuclear-nuclear             :      2111.2298702571    
+ electron-nuclear            :     -25196.279467605    
+ Hartree                     :      5768.5472295596    
+ Madelung                    :     -10486.909863545    
+ xc potential                :     -384.36490401526    
+ exchange                    :     -289.70997720934    
+ correlation                 :     -5.4735619661685    
+ electron entropic           :    -0.22415503646709E-03
+ total energy                :     -8681.0278300911    
+
+Density of states at Fermi energy :    64.39291695    
+ (states/Hartree/unit cell)
+
+Estimated indirect band gap :   0.2961715389E-02
+ from k-point 56 to k-point 14
+Estimated direct band gap   :   0.2935574874E-01
+ at k-point 14
+
+Charges :
+ core                        :    64.00000000    
+ valence                     :    45.00000000    
+ interstitial                :    5.253245208    
+ muffin-tins (core leakage)
+  species : 1 (Nb)
+   atom 1                    :    39.00603053     (  0.1553344035E-05)
+  species : 2 (Se)
+   atom 1                    :    32.37036213     (  0.8862109579E-04)
+   atom 2                    :    32.37036213     (  0.8862109579E-04)
+ total in muffin-tins        :    103.7467548    
+ total calculated charge     :    108.9822581    
+ total charge                :    109.0000000    
+ error                       :   0.1774192659E-01
+
+┌──────────────────────────────┐
+│ Self-consistent loop stopped │
+└──────────────────────────────┘
+
+Wrote STATE.OUT
+
+Timings (CPU seconds) :
+ initialisation                        :         5.72
+ Hamiltonian and overlap matrix set up :        16.73
+ first-variational eigenvalue equation :        36.53
+ charge density calculation            :         1.69
+ potential calculation                 :         0.37
+ total                                 :        61.04

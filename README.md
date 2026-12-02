@@ -68,7 +68,8 @@ results/tase2_chiral/      1T-TaSe2 run (chiral model), with the inference on th
 results/paper/             statistics, controls and cut energies of the appendices
 figures/                   the figures of the paper (see the table below)
 data/                      descriptions of the measured grids (the raw files are not in git)
-dft/                       DFT calculation behind the chiral TaSe2 model
+dft/                       DFT calculation behind the chiral TaSe2 model, and the Elk calculation
+                           of the NbSe2 Fermi surface seen by the tip in nbse2_tunnelling_fermi_surface/
 tests/                     tests
 ```
 
@@ -124,6 +125,7 @@ Fig. 1 is a drawing whose text needs the CMU Serif font. In `scripts/paper`,
 |---|---|
 | Training datasets (App. A) | constants in `square_mirrored.py`, `nbse2/dataset.py` and `nbse2/tip.py`, `tase2/dataset.py`; `results/*/dataset/dataset.json` |
 | Chiral TaSe₂ hoppings (App. A) | `dft/`, `src/fermidiffusion/tase2/data/chiral_tR_12x12.npy` |
+| Fermi surface of NbSe₂ seen by the tip (Elk, App. A) | `dft/nbse2_tunnelling_fermi_surface/` (inputs, outputs, notebook, `fig_tunnelling_fs.py`) |
 | Network and training (App. B) | `configs/dcond64.json`, `results/*/dcond64/training_history.json` |
 | Benchmark, reference values, band position (App. C) | `results/paper/statistics.json` (square lattice, TaSe₂) and `results/nbse2_tip/paper_numbers.json` (NbSe₂, two maps per Fermi surface) |
 | Guidance and shuffled QPI (App. C) | `results/paper/controls.json`, `controls_roundtrip_square_mirrored.json`, draws in `results/paper/controls/` |

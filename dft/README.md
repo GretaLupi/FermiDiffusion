@@ -1,4 +1,10 @@
-# DFT behind the chiral TaSe2 model
+# DFT calculations
+
+- The chiral 1T-TaSe2 model, below (Quantum ESPRESSO).
+- The Fermi surface of monolayer 1H-NbSe2 seen by a planar tunnel junction (Elk, App. A):
+  `nbse2_tunnelling_fermi_surface/`, with its own README.
+
+## DFT behind the chiral TaSe2 model
 
 Quantum ESPRESSO, PBE, pslibrary ultrasoft pseudopotentials, no spin-orbit
 coupling: the relaxed √13 × √13 star-of-David cell of monolayer 1T-TaSe₂.

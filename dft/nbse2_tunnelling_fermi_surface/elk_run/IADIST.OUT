@@ -1,0 +1,15 @@
+
+Distance between is = 1 (Nb), ia = 1 and
+ is = 1 (Nb), ia = 1 :    0.000000000    
+ is = 2 (Se), ia = 1 :    4.917625575    
+ is = 2 (Se), ia = 2 :    4.917625575    
+
+Distance between is = 2 (Se), ia = 1 and
+ is = 1 (Nb), ia = 1 :    4.917625575    
+ is = 2 (Se), ia = 1 :    0.000000000    
+ is = 2 (Se), ia = 2 :    6.350840379    
+
+Distance between is = 2 (Se), ia = 2 and
+ is = 1 (Nb), ia = 1 :    4.917625575    
+ is = 2 (Se), ia = 1 :    6.350840379    
+ is = 2 (Se), ia = 2 :    0.000000000    
