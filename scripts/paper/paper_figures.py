@@ -41,7 +41,10 @@ there is no threshold for a failed round trip any more, the 0.2 of the earlier f
 basis) and the energy of the library entry matched to the draws, which is the cut of the band
 the model selected (median and 10-90 % range; NbSe2: the 200 draws of results/paper/cut_energy.json,
 1T-TaSe2: the 10 of roundtrip.json), with the line E = eV. For 1T-TaSe2 also the dI/dV spectrum of
-the grid with its gap shaded (results/paper/cut_energy.json, from cut_energy.py tase2).
+the grid with its gap shaded (results/paper/cut_energy.json, from cut_energy.py tase2). Since 1 Dec 2026
+(Anouar's request) the strip of maps spans the panels beside it, from the top of b) to the bottom of the
+last panel, at the height SPAN_HEIGHT, so that the maps of Fig. 6 (scripts/nbse2_tip/paper_figures.py)
+and Fig. 7 (EXPERIMENT_LAYOUT) have the same size; the panels take the width that is left.
 
 Reads stored results only.
 """
@@ -272,7 +275,7 @@ def energy_r_panel(ax, cut: dict, r: np.ndarray, random: dict) -> None:
     ax.set_box_aspect(1)
     ax.xaxis.set_major_locator(MaxNLocator(4))
     ax.set_xlabel(f"True energy ({cut['unit']})")
-    ax.set_ylabel("Round-trip $r$", labelpad=1)
+    ax.set_ylabel(r"QPI fidelity $\mathcal{F}$", labelpad=1)
     ax.grid(True, axis="y", color="0.92", lw=GUIDE_LW * 0.6)
     ax.set_axisbelow(True)
     ax.text(0.96, 0.04, "random cut (IQR)", transform=ax.transAxes, ha="right", va="bottom", fontsize=FS_LEGEND,
@@ -296,15 +299,15 @@ def benchmark_figure(plt, run: Path, stem: Path, measured_window: tuple | None =
     maps = rows[0].subgridspec(1, 2, wspace=0.13)
     rng = np.random.default_rng(7)
     image_block(fig, maps[0, 0], [("Target", ex["target"], FULL_RANGE), ("Prediction", ex["prediction"], FULL_RANGE)],
-                [f"MM={short(v, 3)}" for v in ex["maxmetric"]], "a) Fermi surface")
+                [rf"$\mathcal{{D}}$={short(v, 3)}" for v in ex["maxmetric"]], "a) Fermi surface")
     image_block(fig, maps[0, 1], [("Input", ex["qpi"], QPI_PERCENTILES),
                                   ("Re-simulated", ex["simulated_qpi"], QPI_PERCENTILES)],
-                [f"$r$={short(v, 2)}" for v in ex["r"]], "b) QPI", mask)
+                [rf"$\mathcal{{F}}$={short(v, 2)}" for v in ex["r"]], "b) QPI", mask)
 
     plots = rows[1].subgridspec(1, 4, wspace=wspace)
     mm_ax, r_ax, energy_ax, cut_ax = (fig.add_subplot(plots[0, k]) for k in range(4))
-    noise_panel(mm_ax, data["maxmetric"], "MaxMetric", rng)
-    noise_panel(r_ax, data["r"], "Round-trip $r$", rng, ylim=(-0.5, 1.0), step=0.5, center=np.median)
+    noise_panel(mm_ax, data["maxmetric"], r"$\mathcal{D}$", rng)
+    noise_panel(r_ax, data["r"], r"QPI fidelity $\mathcal{F}$", rng, ylim=(-0.5, 1.0), step=0.5, center=np.median)
     # labels between the sigma columns, where there are no points
     for value, label, style, x in ((data["r_true"], "true $H$", "-", 2.6), (data["r_other"], "other sample", ":", 0.5)):
         r_ax.axhline(value, color=NEUTRAL_COLOR, lw=GUIDE_LW, ls=style, zorder=3)
@@ -373,7 +376,7 @@ def split_strip(fig, spec, data, shown, failed, mask, title):
         show_image(fermi_ax, ex["sample"][m], FULL_RANGE, cmap=FERMI_CMAP)
         color = NEUTRAL_COLOR if bias == failed else "black"
         qpi_ax.set_title(f"{bias:.0f} mV".replace("-", "\u2212"), fontsize=FS_LEGEND, pad=1.5, color=color)
-        qpi_ax.text(0.5, 0.03, f"$r$={short(ex['r'][m], 2)}", transform=qpi_ax.transAxes, ha="center", va="bottom",
+        qpi_ax.text(0.5, 0.03, rf"$\mathcal{{F}}$={short(ex['r'][m], 2)}", transform=qpi_ax.transAxes, ha="center", va="bottom",
                     fontsize=FS_LEGEND, color="white", zorder=5)
         for ax in (qpi_ax, fermi_ax):
             ax.set_xticks([])
@@ -387,8 +390,9 @@ def split_strip(fig, spec, data, shown, failed, mask, title):
                             color="white", zorder=5)
             for ax, label in ((qpi_ax, "QPI"), (fermi_ax, "Prediction")):
                 ax.set_ylabel(label, fontsize=FS_LEGEND, fontweight="bold", labelpad=2)
-            qpi_ax.text(-0.17, 1.22, title, transform=qpi_ax.transAxes, ha="left", va="bottom", fontsize=FS_PANEL,
-                        fontweight="bold", clip_on=False)
+            if title is not None:                   # None: the caller places the title
+                qpi_ax.text(-0.17, 1.22, title, transform=qpi_ax.transAxes, ha="left", va="bottom",
+                            fontsize=FS_PANEL, fontweight="bold", clip_on=False)
     return biases
 
 
@@ -429,7 +433,7 @@ def bias_panel(ax, data, color, shown, failed, window, letter, chance_label=None
     inside = np.median(test) - q25 > 0.12        # room inside the band, below its median line
     ax.text(bias.min() - step * 0.6, (q25 + np.median(test)) / 2 if inside else q25 - 0.02, "test set (IQR)",
             ha="left", va="center" if inside else "top", fontsize=FS_LEGEND, color=NEUTRAL_COLOR, zorder=6)
-    ax.set_ylabel("Round-trip $r$")
+    ax.set_ylabel(r"QPI fidelity $\mathcal{F}$")
     ax.set_yticks(np.round(np.arange(floor, 1.01, 0.2), 1))
     ax.grid(True, axis="y", color="0.92", lw=GUIDE_LW * 0.6)
     ax.set_axisbelow(True)
@@ -471,41 +475,99 @@ def spectrum_panel(ax, spectrum, bias, letter):
     panel_label(ax, letter)
 
 
-def experiment_figure(plt, key: str, output: Path) -> dict:
-    """One material: the strip of maps (a) and, against bias, the round trip and the selected cut."""
+SPAN_LEFT, SPAN_GAP, SPAN_MARGIN = 0.21, 0.12, 0.02     # inches: left of the strip, strip to labels, right edge
+SPAN_HEIGHT = 2.75      # inches: the height of the figures whose strip spans the panels, which sets its maps
+# experiment figures whose strip spans the panels beside it (experiment_figure's span)
+EXPERIMENT_LAYOUT = {"tase2_chiral": dict(span=True)}
+
+
+def panel_reach(fig, axes) -> tuple:
+    """How far the tick and axis labels of ``axes`` reach left and right of their frames (inches)."""
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    inches = fig.dpi_scale_trans.inverted()
+    frame = axes[0].get_window_extent(renderer).transformed(inches)
+    extent = [ax.get_tightbbox(renderer).transformed(inches) for ax in axes]
+    return frame.x0 - min(box.x0 for box in extent), max(box.x1 for box in extent) - frame.x1
+
+
+def span_panels(fig, axes, strip_right: float, gap: float = SPAN_GAP, margin: float = SPAN_MARGIN) -> None:
+    """Move the panels beside the strip sideways (inches): their tick and axis labels start ``gap`` right
+    of the strip, and their outermost label ends ``margin`` inside the figure. Heights stay."""
+    reach_left, reach_right = panel_reach(fig, axes)
+    width = fig.get_figwidth()
+    x0, x1 = strip_right + gap + reach_left, width - margin - reach_right
+    for ax in axes:
+        box = ax.get_position()
+        ax.set_position((x0 / width, box.y0, (x1 - x0) / width, box.height))
+
+
+def experiment_figure(plt, key: str, output: Path, span: bool = False) -> dict:
+    """One material: the strip of maps (a) and, against bias, the round trip and the selected cut.
+    ``span``: the strip's images as tall as the panels beside them, from the top of b) to the bottom of
+    the last one, at the height SPAN_HEIGHT, so that the maps of Figs. 6 and 7 have the same size; the
+    panels take the width that is left."""
     (_, title, shown, failed, window), color = next(
         (e, c) for e, c in zip(EXPERIMENTS, SERIES_COLORS) if e[0] == key)
     stem, limits, label, chance_label = EXPERIMENT_FIGURES[key]
     data = load_experiment(REPO / "results" / key)
     spectrum = data.get("spectrum")
     panels = 3 if spectrum else 2
-    height = 2.75 if panels == 2 else 3.3
-    fig = plt.figure(figsize=(APS_W, height))
-    # the strip's images are squares set by its width: 4.318 image widths across for three biases and a
-    # failed one (the column widths plus wspace = 0.06 of their mean between them), 2.06 down
-    left, right_edge, top = 0.045, 0.555, 0.36
+    height = SPAN_HEIGHT if span else 2.75 if panels == 2 else 3.3
+    width = APS_W
+    # the strip's images are squares: 4.318 image widths across for three biases and a failed one (the
+    # column widths plus wspace = 0.06 of their mean between them), 2.06 down
     ratios = strip_ratios(shown, failed)
     across = round(sum(ratios) + 0.06 * (len(ratios) - 1) * np.mean(ratios), 3)
-    strip_height = (right_edge - left) * APS_W / across * 2.06
-    strip = fig.add_gridspec(1, 1, left=left, right=right_edge, top=1.0 - top / height,
-                             bottom=1.0 - (top + strip_height) / height)
-    split_strip(fig, strip[0, 0], data, shown, failed, masks()[1] if key.startswith("nbse2") else None, f"a) {title}")
-    right = fig.add_gridspec(panels, 1, left=0.66, right=0.985, top=1.0 - 0.24 / height, bottom=0.40 / height,
-                             hspace=0.32)
-    axes = [fig.add_subplot(right[i, 0]) for i in range(panels)]
-    letters = iter(("b)", "c)", "d)"))
-    if spectrum:
-        spectrum_panel(axes[0], spectrum, data["bias"], next(letters))
-    bias_panel(axes[-2], data, color, shown, failed, window, next(letters), chance_label)
-    energy_panel(axes[-1], data, color, window, next(letters), limits, label)
-    if spectrum:
-        axes[-2].set_yticks((-0.4, 0.0, 0.4, 0.8))     # three panels: fewer labels on the short axis
-        for ax in axes:
-            ax.axvspan(*spectrum["gap_mV"], color=SERIES_COLORS[0], alpha=0.12, lw=0, zorder=0)
-    for ax in axes[:-1]:
-        ax.tick_params(axis="x", labelbottom=False)
-    axes[-1].set_xlabel("Bias (mV)")
-    fig.align_ylabels(axes)
+    mask = masks()[1] if key.startswith("nbse2") else None
+    low, top, titles = 0.37, 0.20, 0.14     # inches: bias axis below, panel labels above, bias titles
+
+    def draw_panels(fig, spec):
+        axes = [fig.add_subplot(spec[i, 0]) for i in range(panels)]
+        letters = iter(("b)", "c)", "d)"))
+        if spectrum:
+            spectrum_panel(axes[0], spectrum, data["bias"], next(letters))
+        bias_panel(axes[-2], data, color, shown, failed, window, next(letters), chance_label)
+        energy_panel(axes[-1], data, color, window, next(letters), limits, label)
+        if spectrum:
+            axes[-2].set_yticks((-0.4, 0.0, 0.4, 0.8))     # three panels: fewer labels on the short axis
+            for ax in axes:
+                ax.axvspan(*spectrum["gap_mV"], color=SERIES_COLORS[0], alpha=0.12, lw=0, zorder=0)
+        for ax in axes[:-1]:
+            ax.tick_params(axis="x", labelbottom=False)
+        axes[-1].set_xlabel("Bias (mV)")
+        if span and spectrum:           # three panels at SPAN_HEIGHT: shorter than the label on one line
+            axes[-1].set_ylabel("Cut energy\n(meV)", linespacing=0.95)
+        fig.align_ylabels(axes)
+        return axes
+
+    fig = plt.figure(figsize=(width, height))
+    if span:
+        # inches: the panels run from `low` to `high`; the images fill that height below the bias titles
+        left, high = SPAN_LEFT, height - top
+        side = (high - titles - low) / 2.06
+        strip_right = left + side * across
+        strip = fig.add_gridspec(1, 1, left=left / width, right=strip_right / width, top=(high - titles) / height,
+                                 bottom=low / height)
+        split_strip(fig, strip[0, 0], data, shown, failed, mask, None)
+        right = fig.add_gridspec(panels, 1, left=0.66, right=0.985, top=high / height, bottom=low / height,
+                                 hspace=0.32)
+    else:
+        # the strip's width sets the size of its images
+        left, right_edge, top = 0.045, 0.555, 0.36
+        strip_height = (right_edge - left) * APS_W / across * 2.06
+        strip = fig.add_gridspec(1, 1, left=left, right=right_edge, top=1.0 - top / height,
+                                 bottom=1.0 - (top + strip_height) / height)
+        split_strip(fig, strip[0, 0], data, shown, failed, mask, f"a) {title}")
+        right = fig.add_gridspec(panels, 1, left=0.66, right=0.985, top=1.0 - 0.24 / height, bottom=0.40 / height,
+                                 hspace=0.32)
+    axes = draw_panels(fig, right)
+    if span:
+        span_panels(fig, axes, strip_right)
+        # a) on the line of b), at the strip's left edge (where split_strip puts it otherwise)
+        frame = axes[0].get_position()
+        fig.text((left - 0.17 * side) / width, frame.y1 + 0.04 * frame.height, f"a) {title}", ha="left",
+                 va="bottom", fontsize=FS_PANEL, fontweight="bold")
     save_figure(fig, output / stem, bbox_inches=None)
     plt.close(fig)
 
@@ -520,11 +582,14 @@ def experiment_figure(plt, key: str, output: Path) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--output", type=Path, default=REPO / "figures" / "paper")
+    parser.add_argument("--only", nargs="+", metavar="STEM", help="make only these figures, e.g. fig5_tase2")
     args = parser.parse_args()
     plt = set_style()
-    summary = {key: benchmark_figure(plt, REPO / "results" / key, args.output / stem) for key, stem in BENCHMARKS}
-    for key in EXPERIMENT_FIGURES:
-        summary[f"experiment_{key}"] = experiment_figure(plt, key, args.output)
+    summary = {key: benchmark_figure(plt, REPO / "results" / key, args.output / stem) for key, stem in BENCHMARKS
+               if not args.only or stem in args.only}
+    for key, (stem, *_) in EXPERIMENT_FIGURES.items():
+        if not args.only or stem in args.only:
+            summary[f"experiment_{key}"] = experiment_figure(plt, key, args.output, **EXPERIMENT_LAYOUT.get(key, {}))
     print(json.dumps(summary, indent=1))
 
 

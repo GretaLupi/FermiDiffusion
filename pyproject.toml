@@ -35,6 +35,8 @@ Repository = "https://github.com/GretaLupi/FermiDiffusion"
 # Independent cross-check of the T-matrix solvers (tests/test_pyqula.py).
 verify = ["pyqula"]
 test = ["pytest"]
+# Stacks the PDFs of Fig. 7 (scripts/paper/fig7_tase2.py).
+figures = ["pymupdf"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

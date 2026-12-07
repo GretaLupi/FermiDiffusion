@@ -1,0 +1,19 @@
+{
+  "what": "A(k, E_F) and W(k, E_F) of monolayer 1H-NbSe2 from Jose's Elk calculation, recovered from the image of his figure until the Elk output is in dft/",
+  "source_pdf": "figA_nbse2_tunnelling.pdf",
+  "source_sha256": "a0aa197f6e1a974cc453230476794f8f9e0d8330c3ac5f26a4f7540ab92c91c2",
+  "source_commit": "ade00fb 2026-11-30 joselado",
+  "method": "embedded 628 x 628 rasters mapped back through matplotlib's magma (nearest of 256 entries), stored as 8-bit levels (value = level / 255, each map normalized to its maximum)",
+  "frame": "first array axis k_x, origin lower, b1 along +k_x as in fermidiffusion.nbse2.dataset; turned by 90 degrees from the figure",
+  "window": "|k_x|, |k_y| <= 0.6 |G|",
+  "residual_rgb_255": {
+    "A": {
+      "median": 1.0,
+      "max": 4.123105625617661
+    },
+    "W": {
+      "median": 1.0,
+      "max": 4.358898943540674
+    }
+  }
+}

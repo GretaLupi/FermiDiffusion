@@ -34,7 +34,8 @@ BAND = masks()[1]
 
 
 def save(fig, name):
-    save_figure(fig, FIGURES / name, formats=("pdf",))
+    """Cropped to the content and widened to the width of the canvas (APS_W or APS_SC)."""
+    save_figure(fig, FIGURES / name, formats=("pdf",), width=fig.get_figwidth())
     plt.close(fig)
 
 
@@ -72,11 +73,33 @@ def band_panel(ax, x, reference, ensemble, ticks, title, ylabel, labels=(r"$\Gam
     ax.set_title(title, loc="left", fontweight="bold")
 
 
+def square_splits() -> dict:
+    """(t', t'') of the square-lattice Hamiltonians by split, both members of each mirror pair. The plan is
+    rebuilt from the generator (square_mirrored.sample_pairs and split_by_pair, same seed), so that the
+    train split, kept on Triton only, is not needed; it is checked against the split files that are here."""
+    plan = sm.sample_pairs()
+    first = plan["member"] == 0
+    base = np.array([plan["hoppings"][first & (plan["pair_id"] == p)][0, 1:] for p in range(sm.N_PAIRS)])
+    splits = {}
+    for name, pairs in sm.split_by_pair(base).items():
+        points = np.concatenate([base[pairs], -base[pairs]])
+        path = RUNS[SQUARE] / "dataset" / f"{name}.npz"
+        if path.exists():
+            assert np.array_equal(np.unique(points, axis=0), np.unique(split(SQUARE, name)["hoppings"][:, 1:], axis=0)), \
+                f"{path} is not the split of square_mirrored.split_by_pair"
+        splits[name] = points
+    return splits
+
+
 def models_figure():
     """(a) chiral TaSe2 band: DFT, model and ensemble spread; (b) NbSe2 band without CDW and its
     spread; (c) square-lattice band at the center of the sampled (t', t'') box and the spread of the
-    720 Hamiltonians; (d) square-lattice Hamiltonians by split."""
-    fig, axes = plt.subplots(1, 4, figsize=(APS_W, 1.9), gridspec_kw=dict(wspace=0.5))
+    720 Hamiltonians; (d) square-lattice Hamiltonians by split. Two by two in one column, since 1 Dec
+    2026 (Anouar's request; before, four in a row across the page), with the legends as insets in (a)
+    and (d)."""
+    fig, axes = plt.subplots(2, 2, figsize=(APS_SC, 3.15))
+    fig.subplots_adjust(left=0.14, right=0.985, top=0.93, bottom=0.12, wspace=0.42, hspace=0.5)
+    axes = axes.ravel()
 
     # TaSe2 on the k-path of the DFT band calculation (fractional coordinates are shared)
     out = REPO / "dft" / "results"
@@ -96,8 +119,6 @@ def models_figure():
     error = model.eps(cart, model.chiral_hopping_map()) - dft
     print(f"chiral model vs DFT band path: rms {np.sqrt(np.mean(error ** 2)):.3f} meV, max {np.abs(error).max():.3f} meV")
     axes[0].plot(x, dft, "o", ms=2.2, mfc="none", mec="black", mew=0.5, label="DFT")
-    axes[0].legend(frameon=False, loc="upper left", bbox_to_anchor=(-0.02, -0.18), fontsize=FS_LEGEND - 1, ncol=1,
-                   handlelength=1.2, borderaxespad=0)
 
     # NbSe2: primitive band without CDW, from half filling, along Gamma-M-K-Gamma
     corners = [np.zeros(2), np.array([0.5, 0.0])]
@@ -124,30 +145,39 @@ def models_figure():
         return -(2 * t1 * (np.cos(kx) + np.cos(ky)) + 4 * t2 * np.cos(kx) * np.cos(ky)
                  + 2 * t3 * (np.cos(2 * kx) + np.cos(2 * ky)))
 
-    hoppings = np.unique(np.concatenate([split(SQUARE, name)["hoppings"]
-                                         for name in ("train", "validation", "test")]), axis=0)
-    assert len(hoppings) == 2 * sm.N_PAIRS and np.allclose(hoppings[:, 0], 1.0)
+    splits = square_splits()
+    hoppings = np.concatenate(list(splits.values()))
+    assert len(np.unique(hoppings, axis=0)) == 2 * sm.N_PAIRS
     center = (1.0, np.mean(sm.T2_RANGE), np.mean(sm.T3_RANGE))
-    band_panel(axes[2], x, square_band(*center), np.array([square_band(*h) for h in hoppings]), ticks,
+    band_panel(axes[2], x, square_band(*center), np.array([square_band(1.0, *h) for h in hoppings]), ticks,
                "c) Square lattice", "$E/t$", labels=(r"$\Gamma$", "X", "M", r"$\Gamma$"))
 
     ax = axes[3]
     for name, color, marker in (("train", BLUE, "o"), ("validation", ORANGE, "s"), ("test", GREEN, "^")):
-        h = split(SQUARE, name)["hoppings"]
-        points = np.unique(h[:, 1:], axis=0)
-        ax.scatter(points[:, 0], points[:, 1], s=4, color=color, marker=marker, lw=0, label=name)
-    ax.set_xlabel("$t'$")
+        ax.scatter(*splits[name].T, s=4, color=color, marker=marker, lw=0, label=name)
+    ax.set_xlabel("$t'$", labelpad=1)
     ax.set_ylabel("$t''$", labelpad=-2)
     ax.set_xticks((-0.5, 0.0, 0.5))
     ax.set_yticks((-0.5, 0.0, 0.5), ("−0.5", "0", "0.5"))
-    ax.set_title("d) Square-lattice splits", loc="left", fontweight="bold")
-    ax.legend(frameon=False, loc="upper left", bbox_to_anchor=(-0.02, -0.25), ncol=3, fontsize=FS_LEGEND - 1,
-              handletextpad=0.1, columnspacing=0.6, borderaxespad=0)
+    ax.set_title("d) Splits", loc="left", fontweight="bold")     # beside c) Square lattice; the full name is too long
+
+    # legends as insets, at 8 pt: the band panels' in the empty lower right of a), the only panel with all
+    # three (the caption gives the percentile range of the shading), and the splits in one row over the top
+    # of d), on a white box that lets the points show through
+    legend = dict(frameon=False, fontsize=FS_LEGEND + 1, markerscale=1.6, borderpad=0.15, borderaxespad=0.15)
+    handles, _ = axes[0].get_legend_handles_labels()
+    axes[0].set_ylim(bottom=-15.5)          # room under the band between K and Gamma
+    axes[0].legend(handles, ("ensemble", "model", "DFT"), loc="lower right", handlelength=0.8, handletextpad=0.35,
+                   labelspacing=0.2, **legend)
+    ax.legend(loc="upper center", ncol=3, handlelength=0.5, handletextpad=0.15, columnspacing=0.5,
+              **{**legend, "frameon": True, "facecolor": "white", "framealpha": 0.8, "edgecolor": "none",
+                 "borderpad": 0.25})
     save(fig, "figA_models")
 
 
 def training_figure():
     fig, ax = plt.subplots(figsize=(APS_SC, 1.7))
+    fig.subplots_adjust(left=0.13, right=0.99)      # the axis over the whole width, labels included
     for (system, title), color in zip(SYSTEMS, (BLUE, ORANGE, GREEN)):
         history = json.loads((RUNS[system] / "dcond64" / "training_history.json").read_text())
         train, validation = np.asarray(history["training_loss"]), np.asarray(history["validation_loss"])
@@ -163,19 +193,31 @@ def training_figure():
     save(fig, "figA_training")
 
 
+# Several draws can share the D of a percentile (square lattice: 3 at the 50th, 6 at the 90th; NbSe2: draws 170
+# and 220 at the 90th). The paper's figure was made with numpy's default, unstable sort, whose order among ties
+# depends on the build. A stable sort gives the paper's draws for the square lattice; the one tie where the paper
+# shows another draw, of the same D, is listed here.
+PAPER_TIES = {"nbse2": {90: 220}}
+
+
 def examples_figure():
     """Draws at the 10th, 50th and 90th percentile of MaxMetric (sigma = 0)."""
     percentiles = (10, 50, 90)
-    fig = plt.figure(figsize=(APS_W, 2.6))
-    outer = fig.add_gridspec(1, 3, wspace=0.12, left=0.05, right=0.995, bottom=0.02, top=0.84)
+    fig = plt.figure(figsize=(APS_W, 2.62))
+    outer = fig.add_gridspec(1, 3, wspace=0.12, left=0.028, right=0.995, bottom=0.02, top=0.84)
     for col, ((system, title), letter) in enumerate(zip(SYSTEMS, "abc")):
         archive = draws(system)
         values = nearer_maxmetric(system, archive)
         if system in DEGENERATE:        # the target shown is the valid answer the draw gave
             mirror = archive["partner_maxmetric"] > archive["maxmetric"]
             archive["targets"] = np.where(mirror[:, None, None], partner(archive["targets"]), archive["targets"])
-        order = np.argsort(values)
+        order = np.argsort(values, kind="stable")     # draws with equal D in index order, on any numpy
         picks = [order[int(round(p / 100 * (len(values) - 1)))] for p in percentiles]
+        for j, p in enumerate(percentiles):          # the tied draw the paper shows, where it is another one
+            shown = PAPER_TIES.get(system, {}).get(p)
+            if shown is not None:
+                assert values[shown] == values[picks[j]], (system, p, shown)
+                picks[j] = shown
         grid = outer[col].subgridspec(3, 3, wspace=0.05, hspace=0.05)
         for j, (p, index) in enumerate(zip(percentiles, picks)):
             for row, (key, label) in enumerate((("qpis", "QPI"), ("targets", "Target"), ("predictions", "Prediction"))):
@@ -185,7 +227,7 @@ def examples_figure():
                     show_image(ax, archive[key][index], mask=BAND if masked else None)
                     if masked:
                         nbse2_mask(ax)
-                    ax.set_title(f"{p}th, MM = {short(values[index], 2)}", fontsize=FS_LEGEND - 1, pad=2)
+                    ax.set_title(rf"{p}th, $\mathcal{{D}}$ = {short(values[index], 2)}", fontsize=FS_LEGEND - 1, pad=2)
                 else:
                     show_image(ax, archive[key][index], FERMI_PERCENTILES, cmap=FERMI_CMAP)
                 frame(ax)
@@ -211,7 +253,7 @@ def controls_figure(controls, roundtrip, reference):
     mm_ax.errorbar(guidance, [s[f"w{w}"]["mean"] for w in guidance], yerr=[s[f"w{w}"]["sem"] for w in guidance],
                    **matched)
     mm_ax.errorbar([3], [s["shuffled_own"]["mean"]], yerr=[s["shuffled_own"]["sem"]], **other)
-    mm_ax.set_ylabel("MaxMetric")
+    mm_ax.set_ylabel(r"$\mathcal{D}$")
     mm_ax.set_ylim(0, 1.0)
 
     def quartiles(key):
@@ -228,7 +270,7 @@ def controls_figure(controls, roundtrip, reference):
         value = float(np.median(reference["test"][key]))
         r_ax.axhline(value, color=GRAY, lw=GUIDE_LW, ls=style, zorder=1)
         r_ax.text(8.3, value + shift, label, ha="right", va=va, fontsize=FS_LEGEND, color=GRAY)
-    r_ax.set_ylabel("Round-trip $r$")
+    r_ax.set_ylabel(r"QPI fidelity $\mathcal{F}$")
     r_ax.set_ylim(-0.4, 1.2)
     r_ax.set_yticks((0.0, 0.5, 1.0))
 
@@ -253,8 +295,9 @@ def experiment_figure(columns=7, rows=2):
         shown = order[np.unique(np.rint(np.linspace(0, len(order) - 1, min(columns * rows, len(order)))).astype(int))]
         print(title, "biases shown (mV):", " ".join(f"{b:.0f}" for b in ex["bias_mV"][shown]))
         blocks.append((system, title, ex, shown))
-    fig = plt.figure(figsize=(APS_W, 7.2 / columns * rows * len(blocks) + 0.5))
-    outer = fig.add_gridspec(len(blocks), 1, hspace=0.16, left=0.01, right=0.99, bottom=0.01, top=0.95)
+    # the height makes the maps, which it limits, as large as the width allows
+    fig = plt.figure(figsize=(APS_W, 7.34 / columns * rows * len(blocks) + 0.5))
+    outer = fig.add_gridspec(len(blocks), 1, hspace=0.16, left=0.004, right=0.996, bottom=0.01, top=0.95)
     for b, ((system, title, ex, shown), letter) in enumerate(zip(blocks, "ab")):
         grid = outer[b].subgridspec(rows, columns, wspace=0.05, hspace=0.3)
         for n, m in enumerate(shown):
@@ -265,7 +308,7 @@ def experiment_figure(columns=7, rows=2):
                 nbse2_mask(ax)
             frame(ax)
             ax.set_title(f"{ex['bias_mV'][m]:.0f} mV".replace("-", "−"), fontsize=FS_LEGEND - 1, pad=1.5)
-            ax.text(0.5, 0.03, f"$r$={short(ex['r'][m], 2)}", transform=ax.transAxes, ha="center", va="bottom",
+            ax.text(0.5, 0.03, rf"$\mathcal{{F}}$={short(ex['r'][m], 2)}", transform=ax.transAxes, ha="center", va="bottom",
                     fontsize=FS_LEGEND - 1, color="white", zorder=5)
         top = grid[0, 0].get_position(fig)
         fig.text(top.x0, top.y1 + 0.032, f"{letter}) {title}", fontweight="bold", fontsize=FS_PANEL, va="bottom")

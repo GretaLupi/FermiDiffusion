@@ -22,16 +22,27 @@ Every number and figure of the paper can be recomputed on a CPU from the records
 in this repository. Sampling or retraining the networks needs a GPU and the
 trained weights ([Weights and data](#weights-and-data)).
 
+**Names in the paper and in the code.** The code, the stored records and the
+figures that are not in the paper keep the earlier names of the two validation
+metrics:
+
+| In the code and the records | In the paper |
+|---|---|
+| MaxMetric, `maxmetric`, MM | inverse average symmetric surface distance (IASSD), $\mathcal{D}$ |
+| round trip, `roundtrip`, the Pearson `r` between two QPI maps | QPI fidelity, $\mathcal{F}$ |
+
 ## Installation
 
 ```bash
 git clone https://github.com/GretaLupi/FermiDiffusion.git
 cd FermiDiffusion
-pip install -e ".[test]"            # add ",verify" for the optional pyqula cross-check
+pip install -e ".[test]"            # add ",verify" for the optional pyqula cross-check, ",figures" for Fig. 7
 ```
 
 Python ≥ 3.10 and PyTorch ≥ 2.2. The package pins `diffusers==0.32.2`, since
-the checkpoints are state dicts of that U-Net implementation.
+the checkpoints are state dicts of that U-Net implementation. pymupdf (extra
+`figures`) is used only by `scripts/paper/fig7_tase2.py`, which stacks the PDFs
+of Fig. 7.
 
 ## Layout
 
@@ -39,7 +50,7 @@ the checkpoints are state dicts of that U-Net implementation.
 src/fermidiffusion/        the package
   model.py                 DDPM, QPI encoder, U-Net wrapper, sampler
   data.py, train.py        datasets, scaling and augmentation; training
-  benchmark.py, metrics.py test-set sampling versus QPI noise; MaxMetric
+  benchmark.py, metrics.py test-set sampling versus QPI noise; MaxMetric (the paper's IASSD)
   square_lattice.py        square-lattice model, exact T-matrix QPI
   square_mirrored.py       the mirrored square-lattice family: dataset, benchmark, round trip, baselines
   square_roundtrip.py      round trip for the square lattice
@@ -70,6 +81,7 @@ figures/                   the figures of the paper (see the table below)
 data/                      descriptions of the measured grids (the raw files are not in git)
 dft/                       DFT calculation behind the chiral TaSe2 model, and the Elk calculation
                            of the NbSe2 Fermi surface seen by the tip in nbse2_tunnelling_fermi_surface/
+                           (nbse2_elk/: its two maps as drawn in the paper's figure)
 tests/                     tests
 ```
 
@@ -113,6 +125,9 @@ python scripts/nbse2_tip/paper_figures.py   # -> figures/nbse2_tip/paper/: Figs.
 python scripts/paper/figures.py             # -> figures/appendix/figA_{models,training,examples,controls,experiment}
 python scripts/mirrored/figures.py --only fig3 degeneracy   # -> figures/appendix/figA_baselines
 python scripts/paper/broadening_figure.py   # -> figures/appendix/figA_tase2_broadening (needs the files on Zenodo)
+python scripts/paper/fig7_tase2.py          # -> figures/paper/fig7_tase2: figA_tase2_experiment over the energy-resolution
+                                            #    test (needs the files on Zenodo and the extra "figures")
+python scripts/paper/elk_figure.py          # -> figures/appendix/figA_nbse2_tunnelling (Elk maps of dft/nbse2_elk/)
 inkscape scripts/paper/assets/fig1_pipeline.svg --export-type=pdf --export-filename=figures/paper/fig1_pipeline.pdf
 ```
 
@@ -148,8 +163,9 @@ The paper's figure files come from these outputs:
 | Fig. 5 | `figures/paper/fig5_tase2.pdf` |
 | Model families, training, examples, controls, measured NbSe₂ | `figures/appendix/figA_models.pdf`, `figA_training.pdf`, `figA_examples.pdf`, `figA_controls.pdf`, `figA_experiment.pdf` (the last three also as `figures/nbse2_tip/paper/*_tip.pdf`) |
 | Baselines and degeneracy | `figures/appendix/figA_baselines.pdf` |
-| Measured 1T-TaSe₂ | `figures/paper/figA_tase2_experiment.pdf` |
-| Energy resolution of 1T-TaSe₂ | `figures/appendix/figA_tase2_broadening.pdf` |
+| Fig. 7 (measured 1T-TaSe₂ and its energy resolution) | `figures/paper/fig7_tase2.pdf`, made from `figures/paper/figA_tase2_experiment.pdf` (a–d) and the energy-resolution test (e–i) |
+| Energy resolution of 1T-TaSe₂, all panels | `figures/appendix/figA_tase2_broadening.pdf` (not in the paper) |
+| Fermi surface of NbSe₂ seen by the tip | `figures/appendix/figA_nbse2_tunnelling.pdf` |
 
 Some scripts of `scripts/nbse2_tip` and `scripts/mirrored` also compare the runs
 with earlier versions of the square lattice and of NbSe₂ (without the tip),

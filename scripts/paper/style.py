@@ -12,8 +12,15 @@ from pathlib import Path
 
 import numpy as np
 
-APS_W = 6.75            # two-column figure width
-APS_SC = 3.375          # single-column figure width
+# The widths of the paper's class (revtex4-2 reprint): \textwidth = 510 pt and \columnwidth = 246 pt,
+# in TeX points (72.27 per inch). A figure exactly this wide, included at width=\textwidth or \linewidth,
+# prints at the font sizes below. Until 1 Dec 2026 the figures were drawn at 6.75 and 3.375 in, which
+# LaTeX enlarged, fonts included, by 4.5 % and 0.9 %; figures cropped to their content are kept at the
+# full width by save_figure(..., width=...).
+TEXT_W = 510 / 72.27    # 7.057 in
+COLUMN_W = 246 / 72.27  # 3.404 in
+APS_W = TEXT_W          # two-column figure width
+APS_SC = COLUMN_W       # single-column figure width
 FS_TICK = 8
 FS_LEGEND = 7
 FS_LABEL = 9
@@ -152,10 +159,20 @@ def show_split(ax, left, right, percentiles=QPI_PERCENTILES, mask=None, seam=(0.
     ax.axvline(0.0, *seam, color="white", lw=GUIDE_LW * 0.8, zorder=4)
 
 
-def save_figure(fig, stem, formats=("pdf", "png"), dpi=300, bbox_inches="tight"):
-    """Save ``stem.<ext>`` for each format and return the paths."""
+def save_figure(fig, stem, formats=("pdf", "png"), dpi=300, bbox_inches="tight", width=None, pad=0.02):
+    """Save ``stem.<ext>`` for each format and return the paths. With ``width`` (inches, e.g. APS_W),
+    the figure is cropped to its content with ``pad`` above and below, and widened equally on both
+    sides to exactly ``width``, so that it prints at its font sizes when included at that width."""
     stem = Path(stem)
     stem.parent.mkdir(parents=True, exist_ok=True)
+    if width is not None:
+        from matplotlib.transforms import Bbox
+        fig.canvas.draw()
+        box = fig.get_tightbbox(fig.canvas.get_renderer())          # inches
+        extra = width - box.width
+        if extra < 0:
+            raise ValueError(f"{stem.name}: the content is {box.width:.3f} in wide, more than {width:.3f} in")
+        bbox_inches = Bbox.from_extents(box.x0 - extra / 2, box.y0 - pad, box.x1 + extra / 2, box.y1 + pad)
     paths = []
     for extension in formats:
         path = stem.with_suffix("." + extension.lstrip("."))

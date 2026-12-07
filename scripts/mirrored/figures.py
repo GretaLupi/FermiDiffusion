@@ -221,7 +221,8 @@ def degeneracy_figure(plt, run: Path, out: Path) -> dict:
     row_of = {int(i): k for k, i in enumerate(items_b)}
     n_draws = 5
     fig = plt.figure(figsize=(APS_W, 6.3))
-    grid = fig.add_gridspec(2, 1, height_ratios=(2.75, 1.0), hspace=0.2)
+    # the whole width: the maps and the square plots are as large as it allows
+    grid = fig.add_gridspec(2, 1, height_ratios=(2.75, 1.0), hspace=0.2, left=0.045, right=0.99)
     top = grid[0].subgridspec(len(examples), 10, wspace=0.05, hspace=0.32,
                               width_ratios=(1, 1, 1, 0.25, *([1] * n_draws), 1)[:10])
     headers = ["input QPI", "answer 1", "answer 2", "", *([""] * n_draws), "U-Net"]
@@ -249,16 +250,16 @@ def degeneracy_figure(plt, run: Path, out: Path) -> dict:
                 ax.set_title(headers[slot] if slot < 9 else "U-Net", fontsize=FS_LEGEND, pad=2)
             if slot == 0:
                 e = -test["energy"][i]              # sign of the paper's dispersion
-                ax.set_ylabel("$E=0$" if test["is_zero"][i] else f"$E={e:+.2f}$", fontsize=FS_LEGEND - 1)
+                ax.set_ylabel("$E=0$" if test["is_zero"][i] else f"$E={{{e:+.2f}}}$", fontsize=FS_LEGEND - 1)  # braces: a unary sign on any matplotlib
             if slot == 9:
                 mm_t, mm_p = maxmetric(unet.astype(float), target[i]), maxmetric(unet.astype(float), sm.roll(target[i]))
-                ax.text(0.5, -0.06, f"MM {mm_t:.2f}/{mm_p:.2f}", transform=ax.transAxes, ha="center", va="top",
+                ax.text(0.5, -0.06, rf"$\mathcal{{D}}$ = {mm_t:.2f}/{mm_p:.2f}", transform=ax.transAxes, ha="center", va="top",
                         fontsize=FS_LEGEND - 1.5)
         ax = fig.add_subplot(top[r, 3])
         ax.set_axis_off()
         ax.text(0.5, 0.5, f"{100 * (1 - partner_share[m]):.0f}% : {100 * partner_share[m]:.0f}%\nof 20 draws",
                 ha="center", va="center", fontsize=FS_LEGEND - 1.5, rotation=90)
-    fig.text(0.085, 0.915, "a)", fontsize=FS_PANEL, fontweight="bold")
+    fig.text(0.005, 0.915, "a)", fontsize=FS_PANEL, fontweight="bold")
 
     # energies in the sign of the paper's dispersion, which is minus square_lattice.dispersion
     from matplotlib.ticker import FixedLocator, NullLocator, ScalarFormatter
@@ -307,7 +308,7 @@ def degeneracy_figure(plt, run: Path, out: Path) -> dict:
             if metric in analysis[sigmas[0]][key]:
                 ax.plot(x, [analysis[s][key][metric] for s in sigmas], color=color, ls=style, marker="o", ms=2.2, lw=1.0,
                         label=label)
-    for ax, ylabel, letter in ((mm_ax, "MaxMetric", "d)"), (e_ax, r"$|\Delta E|/W$", "e)")):
+    for ax, ylabel, letter in ((mm_ax, r"$\mathcal{D}$", "d)"), (e_ax, r"$|\Delta E|/W$", "e)")):
         ax.set_xticks(x, [f"{float(v):g}" for v in sigmas], fontsize=FS_LEGEND - 1.5, rotation=60)
         ax.set_xlabel(r"input noise $\sigma$")
         ax.set_ylabel(ylabel, labelpad=1)
@@ -319,11 +320,11 @@ def degeneracy_figure(plt, run: Path, out: Path) -> dict:
     e_ax.yaxis.set_major_formatter(ScalarFormatter())
     e_ax.yaxis.set_minor_locator(NullLocator())
     fig.legend(*e_ax.get_legend_handles_labels(), frameon=False, fontsize=FS_LEGEND - 1, loc="upper right",
-               bbox_to_anchor=(0.9, 0.065), ncol=5, handlelength=2.2, columnspacing=1.0)
+               bbox_to_anchor=(0.99, 0.065), ncol=5, handlelength=2.2, columnspacing=1.0)
     save_figure(fig, out / "mirrored_degeneracy", bbox_inches="tight")
     appendix = REPO / "figures" / "appendix"
     appendix.mkdir(parents=True, exist_ok=True)
-    save_figure(fig, appendix / "figA_baselines", formats=("pdf",), bbox_inches="tight")
+    save_figure(fig, appendix / "figA_baselines", formats=("pdf",), width=APS_W)
     plt.close(fig)
     best_diff = np.maximum(draws["maxmetric"], draws["partner_maxmetric"])
     return {"examples": [int(item_of[m]) for m in examples], "median_share_answer2": float(np.median(shares)),
