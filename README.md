@@ -1,8 +1,8 @@
 # FermiDiffusion
 
 Code and results for *Learning Fermi surfaces from quasiparticle interference
-with conditional diffusion models* by K. Vesala, G. Lupi, A. Moustaj, Z. Wang,
-A. O. Fumega, P. Liljeroth and J. L. Lado.
+with conditional generative diffusion models* by G. Lupi, K. Vesala, A. Moustaj,
+Z. Wang, S. C. Ganguli, A. O. Fumega, P. Liljeroth and J. L. Lado.
 
 A conditional denoising diffusion model is trained on simulated pairs of
 quasiparticle-interference (QPI) maps and Fermi surfaces. For a given QPI map it
