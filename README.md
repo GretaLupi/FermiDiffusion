@@ -2,7 +2,8 @@
 
 Code and results for *Learning Fermi surfaces from quasiparticle interference
 with conditional generative diffusion models* by G. Lupi, K. Vesala, A. Moustaj,
-Z. Wang, S. C. Ganguli, A. O. Fumega, P. Liljeroth and J. L. Lado.
+Z. Wang, S. C. Ganguli, A. O. Fumega, P. Liljeroth and J. L. Lado,
+[arXiv:2612.24484](https://arxiv.org/abs/2612.24484).
 
 A conditional denoising diffusion model is trained on simulated pairs of
 quasiparticle-interference (QPI) maps and Fermi surfaces. For a given QPI map it
@@ -281,7 +282,22 @@ square-lattice controls and compares them with the stored ones. With pyqula inst
 
 ## Citation
 
-See `CITATION.cff`. The article reference will be added on publication.
+If you use this code or its results, please cite the article (also in `CITATION.cff`):
+
+```bibtex
+@misc{Lupi2026,
+  author        = {Lupi, Greta and Vesala, Kasper and Moustaj, Anouar and Wang, Ziying and Ganguli, Somesh C. and Fumega, Adolfo O. and Liljeroth, Peter and Lado, Jose L.},
+  title         = {Learning {F}ermi surfaces from quasiparticle interference with conditional generative diffusion models},
+  year          = {2026},
+  eprint        = {2612.24484},
+  archivePrefix = {arXiv},
+  primaryClass  = {cond-mat.str-el},
+  url           = {https://arxiv.org/abs/2612.24484}
+}
+```
+
+The trained models and the measured grids are cited through their Zenodo record,
+[doi:10.5281/zenodo.24284695](https://doi.org/10.5281/zenodo.24284695).
 
 ## License
 

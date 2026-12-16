@@ -16,6 +16,13 @@ authors:
 preferred-citation:
   type: article
   title: "Learning Fermi surfaces from quasiparticle interference with conditional generative diffusion models"
+  status: preprint
+  year: 2026
+  url: "https://arxiv.org/abs/2612.24484"
+  identifiers:
+    - type: other
+      value: "arXiv:2612.24484"
+      description: "arXiv preprint"
   authors:
     - given-names: Greta
       family-names: Lupi
